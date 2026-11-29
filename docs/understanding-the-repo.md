@@ -184,7 +184,7 @@ Routers move traffic between networks. There is one script per router:
 |---|---|
 | `backbone/router_ot_core.sh` | The hub of the OT side; connects to the plant, the boundary, and the WAN. |
 | `backbone/router_ot_dmz.sh` | The boundary router between OT, the DMZ, the enterprise side, and the attack lab. |
-| `backbone/router_ot_wan.sh` | Pretends to be the wide-area network connecting remote sites. |
+| `backbone/router_ot_wan.sh` | WAN edge firewall and IKEv2/IPsec hub for the two remote sites. |
 | `locations/router_plant.sh` | The main plant's router. |
 | `locations/router_reservoir.sh` | The reservoir/booster station's router. |
 | `locations/router_raw_water.sh` | The raw-water lift station's router. |
@@ -192,6 +192,21 @@ Routers move traffic between networks. There is one script per router:
 Each file is a list of **VyOS** commands. VyOS is a real router operating
 system; these scripts are real configuration for it. The top of each file
 documents, in comments, which numbered network interface connects to what.
+
+The plant has four process VLANs (10–13) for intake, dosing, filtration, and
+disinfection, and four HMI VLANs (50–53). The OT core serves the SCADA,
+engineering, historian, MQTT, and infrastructure services VLANs (20–23 and 30).
+The DMZ, enterprise network, and attack lab are separate routed zones.
+The reservoir and raw-water sites each have a local RTU, a level instrument,
+and a pump drive. Their router peers reach the OT core through two IPsec
+tunnels over a shared, untrusted WAN underlay.
+
+OSPF area 0 distributes routes and BFD detects failures on router peer links.
+Device-facing networks are advertised passively. The routed firewall allows
+declared source and destination networks by protocol and port and drops other
+new routed traffic by default. Same-VLAN traffic stays on the switches. See the
+[address plan](../testbeds/metropolis/datasets/water_treatment_v1/topology/address-plan.yaml)
+and [firewall policy](../testbeds/metropolis/datasets/water_treatment_v1/topology/firewall-policy.yaml).
 
 #### `testbeds/metropolis/switch/` — the switch reference
 
@@ -229,9 +244,8 @@ lives in that link's `description` in `links.yaml`.
 
 Because the roles are listed in order and the port number is the position,
 `README.md` shows the exact numbering the build uses — including the ports with
-nothing cabled, which it marks *spare*. Those are the extension points: the
-reservoir and raw-water sites, for instance, each have a router uplink plus three
-empty ports waiting for an RTU and sensors.
+nothing cabled, which it marks *spare*. The reservoir and raw-water access
+switches carry traffic between each site router and its local field devices.
 
 Section 4.5 traces one role all the way to a real cable.
 
@@ -275,44 +289,44 @@ Names match the inventory file exactly, so you can search for any of them there.
 
 | Device (inventory name) | Modbus | MQTT | CoAP | HTTP | SSH | Telnet | Other |
 |---|---|---|---|---|---|---|---|
-| `MET-PLC-INTAKE-01` | **S** :502 | | | | | | |
-| `MET-RTU-RESERVOIR-01` | **S** :502 | | | | | | |
-| `MET-RTU-RAW-WATER-01` | **S** :502 | | | | | | |
+| Plant PLCs (intake, dosing, filtration, disinfection) | **S** :502; instrument polling where configured | | | | | | Initiate cyclic EtherNet/IP I/O |
+| `MET-RTU-RESERVOIR-01` | **S** :502; polls local instrument | | | | | | DNP3 outstation; cyclic EtherNet/IP |
+| `MET-RTU-RAW-WATER-01` | **S** :502; polls local instrument | | | | | | DNP3 outstation; cyclic EtherNet/IP |
 | `MET-SENSOR-INTAKE-01` | **C** :502 | **P** :1883 | **S** :5683 | | | | |
 | `MET-MQTT-BROKER-01` | | **S** :1883, :8883 | | | | | |
-| `MET-SCADA-01` | **C** :502 | **P** :1883 | | | | | |
-| `MET-HMI-INTAKE-01` | | **P** + **Sub** :1883 | | **S** :8080 | | | |
-| `MET-HISTORIAN-01` | | **Sub** :1883 | | | | | |
-| `MET-ENGINEERING-01` | | | | | **S** :22 | | SFTP |
-| `MET-CONTROL-CLIENT-01` | **C** :502 | | | | | | DNS, NTP |
+| `MET-SCADA-01` | **C** :502 | **P** + **Sub** :1883 | | | | | DNP3 master, OPC UA server, HTTPS telemetry writer |
+| Four plant HMIs | | **P** + **Sub** :1883 | | **S** :8080 | | | |
+| `MET-HISTORIAN-01` | | **Sub** :1883 | | | | | OPC UA subscriber |
+| `MET-ENGINEERING-01` | | | | | **S** :22 | | SFTP; RDP client |
+| `MET-CONTROL-CLIENT-01` | **C** :502 | | **C** :5683 | | | | DNS, NTP, SNMP |
+| DMZ RDP host and enterprise reader | | | | HTTPS :443 | | | DMZ host serves RDP and relays selected SCADA data |
 | `MET-LEGACY-GATEWAY-01` | | | | | | **S** :23 | |
 | `MET-DNS-01` | | | | | | | **S** DNS :53 |
-| `MET-NTP-01` | | | | | | | **S** NTP :123 |
+| `MET-NTP-01` | | | | | | | **S** NTP :123 and syslog :514/UDP |
 | `MET-DEBUG-DMZ-01` | | | | | | | ICMP only |
 | `MET-MIRAI-CNC-01` | | | | | | **S** :23 | **S** :48101 |
 | `MET-MIRAI-LISTENER-01` | | | | | | | **S** :48101 |
 | `MET-MIRAI-LOADER-TFTP-01` | | | | | | | **S** TFTP :69 |
 | `MET-MIRAI-LOADER-WGET-01` | | | | **S** :80 | | | |
 | `MET-MIRAI-BOT-01` | | | | **C** :80 | | **C** :23 | **C** :48101 |
-| `MET-MERLIN-CNC-01` | | | | **S** :8443 | | **S** :23 | |
-| `MET-MERLIN-AGENT-01` | | | | **C** :8443 | | | |
+| `MET-MERLIN-CNC-01` | | | | HTTPS **S** :8443 | | **S** :23 | |
+| `MET-MERLIN-AGENT-01` | | | | HTTPS **C** :8443 | | | |
 
 Reading a couple of rows out loud:
 
 - **The sensor is the busiest node.** It *reads* the PLC over Modbus (client), it
   *publishes* readings over MQTT, and it *answers* CoAP questions. Three
   protocols, three different roles, one small program.
-- **The PLC is a pure server.** It never initiates anything. It sits there
-  answering Modbus requests.
-- **SCADA sits in the middle.** It is a Modbus client to the PLC and an MQTT
-  publisher to the broker. That combination is what makes it a "collector".
-- **The control client is a pure client.** Modbus, DNS, and NTP — it only ever
-  asks.
+- **PLCs serve Modbus requests and initiate actuator I/O.** Where configured,
+  they also poll local instruments over Modbus.
+- **SCADA collects and republishes data.** It polls four plant PLCs and two
+  remote RTUs over Modbus, polls the RTUs over DNP3, and shares data over MQTT,
+  OPC UA, and the DMZ HTTPS relay.
 
-**What this means for a capture.** If you capture on the link between the plant
-cell and the operations network, you are capturing traffic that must cross a
-router, so you see all of it. If you capture on one device's own subnet, you see
-only that subnet's local traffic. Section 11 says where to record.
+**What this means for a capture.** A routed uplink shows packets that cross that
+link. Local controller-to-actuator exchanges need a capture on a link that
+carries them, such as the actuator attachment. WAN captures show the IPsec
+traffic. Capture on the SCADA or RTU side to inspect the inner DNP3 packets.
 
 **Three details worth noticing.**
 
@@ -347,16 +361,17 @@ folder, so old captures stay explainable.
 | Path | Contains |
 |---|---|
 | `topology/address-plan.yaml` | Every network: its name, purpose, address range, gateway, and VLAN. |
-| `topology/links.yaml` | Every cable: 42 of them, each naming its two endpoints. |
+| `topology/links.yaml` | Physical links and logical IPsec overlays, with named endpoints. |
+| `topology/firewall-policy.yaml` | Permitted routed flows. |
+| `topology/resource-baseline.yaml` | Declared resource baseline. |
 | `topology/validation-report.md` | A generated report showing the design checks passed. |
-| `device_instances/initial_devices.yaml` | Every device: its name, address, and settings. 21 entries. |
+| `device_instances/initial_devices.yaml` | Device names, addresses, protocols, and settings. |
 | `device_instances/infrastructure.yaml` | The routers, switches, and access segments. |
-| `protocol_profiles/` | *Empty for now* — where per-protocol details will go. |
-| `scenarios/` | *Empty for now* — where scripted experiments will go. |
-| `metadata/` | *Empty for now* — where run details will go. |
-| `captures/` | *Empty for now* — where recorded traffic will go. |
+| `protocol_profiles/` | Versioned settings such as the Modbus action profiles. |
+| `captures/<run-id>/` | Retrieved PCAPs and capture manifest. |
+| `runs/<run-id>/` | Run manifest, timeline, logs, and metrics, when collected. |
 
-The four YAML files are the single source of truth. Everything else is
+The topology and inventory YAML files define the declared testbed. Everything else is
 generated from them or checked against them.
 
 ### 4.5 How a port role becomes a real cable
@@ -522,6 +537,37 @@ easiest protocol to attack and to detect attacks against.
 
 The "times ten" is a common trick: protocols that only carry whole numbers
 multiply decimals to avoid fractions.
+
+### DNP3 — remote alarm polling (TCP 20000)
+
+SCADA is the DNP3 master. The reservoir and raw-water RTUs are outstations.
+SCADA polls for alarm events and periodically requests an integrity snapshot
+of current point values. Modbus remains the source of routine process readings.
+This model uses solicited polling and has no DNP3 Secure Authentication.
+IPsec protects the inter-site portion of the path.
+
+### EtherNet/IP — cyclic actuator commands and status
+
+PLCs and remote RTUs use TCP 44818 to set up I/O connections, then exchange
+cyclic command and status packets with pump drives and valve controllers over
+UDP 2222. This recurring traffic stays on the local process network. The
+simulator models a limited set of actuator commands and feedback.
+
+### OPC UA — read-only SCADA subscriptions (TCP 4840)
+
+The historian subscribes to measurements, quality, and alarms from SCADA
+alongside its MQTT feed. SCADA publishes values from its existing polls.
+Sessions use application certificates and signing and encryption by default.
+Plaintext requires explicit matching settings on both peers.
+
+### Other network and management traffic
+
+VyOS peers exchange OSPF and BFD, the engineering control client polls router
+uptime over read-only SNMP (UDP 161), and routers forward events over UDP
+syslog (514). The DMZ relay accepts SCADA status and alarm data over mutually
+authenticated HTTPS (TCP 443) and serves selected data to the enterprise
+reader. Administration sessions use RDP over TCP 3389. The separate UDP 3389
+service generates synthetic request/reply traffic.
 
 ### MQTT — the messaging protocol (port 1883, or 8883 encrypted)
 
@@ -772,7 +818,7 @@ purpose, plus a couple of shared helpers.
 | Command | What it does |
 |---|---|
 | `register_templates.py` | Tells GNS3 about each Docker image, once, so nodes can be created from them. Safe to rerun. |
-| `build_topology.py` | Creates the project, all 48 nodes, all 42 cables, and optionally loads each router's configuration. |
+| `build_topology.py` | Creates the project, places the declared nodes, connects physical links, and optionally loads router configuration. |
 | `lab_lifecycle.py` | Starts and stops the lab in a sensible order, and reports status. |
 | `capture_traffic.py` | Checks capture coverage and records packets on chosen links for a chosen duration, then downloads and verifies the PCAPs. |
 | `collect_device_logs.py` | Collects Docker device logs and router syslog for a run. |
@@ -1091,33 +1137,36 @@ rarely matters.
 
 ## 10. What is actually running
 
-This is the most commonly misunderstood part, so it gets its own section. The
-short answer: **when the lab is running, there is no simulation of the devices
-happening.** They are real Linux systems running real programs.
+### 10.1 How GNS3 connects to Metropolis
 
-Three questions, answered in order: is it a program? what is in the Linux
-environment? what is GNS3 doing?
+```mermaid
+flowchart TB
+    Y["Dataset configuration"] --> M["Metropolis Python tools"]
+    G["GNS3 GUI"] --> C["GNS3 controller"]
+    M <-->|"GNS3 REST API · project, lifecycle, PCAPs"| C
+    C -->|"Manages nodes and links"| K
+    subgraph H["Linux execution host · native or VM on a hypervisor"]
+        K["GNS3 compute"] --> Q["QEMU · VyOS routers"]
+        K --> D["Docker Engine"]
+        D --> N["Containers · device models, services, Open vSwitch"]
+        Q <-->|"OT packets on virtual links"| N
+    end
+    M -.->|"Docker API · switch setup, logs, metrics"| D
+    M --> R["Dataset captures and run records"]
+```
 
-### 9.1 GNS3 is the only "program" — and it is a manager, not a simulator
+The GNS3 controller manages the project. The compute runs the nodes and
+connects their interfaces. These roles can share a host. In a VM deployment,
+the hypervisor hosts the compute VM. Docker and QEMU run side by side on the
+compute, and the OT traffic travels over GNS3 virtual links. Metropolis uses a
+separate Docker connection, through a local Unix socket or over SSH to a remote
+compute. See the [GNS3 connection guide](../scripts/gns3/README.md#controller-and-docker-connections).
 
-GNS3 is ordinary software. You install it like any other application, and it runs
-as a background service on a Linux machine (or inside a virtual machine). It has
-a web interface and a desktop client.
+### 10.2 What runs inside a device container
 
-What it *is not* is a program that pretends to be a network. It does not invent
-fake packets, and it does not simulate an operating system. It is a **manager**:
-you tell it "here are 48 nodes, here are 42 cables", and its job is to create
-those things and wire them up using facilities the real operating system already
-has.
-
-That distinction is the whole answer. GNS3's role is *orchestration* —
-create, connect, start, stop. Everything after that is genuinely happening.
-
-### 9.2 Each device is a real container running a real program
-
-Every device is a **Docker container**. A container is not a simulation of a
-computer; it is a real, isolated Linux system sharing the host's kernel. It has
-its own:
+Most Metropolis endpoints run device models or services in Docker containers.
+The models simulate device behavior and exchange real protocol packets. Each
+container shares the compute's Linux kernel and has its own:
 
 - **process table** — its own list of running programs
 - **filesystem** — its own files, isolated from the host and from other containers
@@ -1154,7 +1203,7 @@ that runs in production systems. The routers are **real VyOS**, running real
 routing. Only the *devices* are purpose-written, because a real PLC costs money
 and a simulated one does not.
 
-### 9.3 What happens inside a container, step by step
+### 10.3 What happens inside a container, step by step
 
 Follow `MET-SENSOR-INTAKE-01` from nothing to running. This is the same sequence
 every device follows.
@@ -1213,7 +1262,7 @@ them, one of the VyOS containers forwards it, applying its real routing table.
 **Step 6 — stopping sends a signal.** The container is killed, Linux tears down
 the process, and the address disappears. Nothing to clean up.
 
-### 9.4 So is the traffic real?
+### 10.4 So is the traffic real?
 
 **Yes — on a real (if private) network.** The packets are genuine TCP/IP packets,
 captured with genuine packet capture, readable in Wireshark exactly as traffic
@@ -1234,7 +1283,7 @@ That is why this is a useful research testbed. A detector trained on this traffi
 is seeing the real statistical properties of real protocol conversations — just
 not the consequences of them.
 
-### 9.5 What runs where
+### 10.5 What runs where
 
 A useful mental map of the whole thing:
 
@@ -1242,7 +1291,7 @@ A useful mental map of the whole thing:
 |---|---|---|
 | Container runtime | Docker | Real, third-party |
 | Network orchestration | GNS3 | Real, third-party |
-| Routers | VyOS containers | Real OS, our config |
+| Routers | VyOS appliances in QEMU virtual machines | Real OS, our config |
 | Switches | Open vSwitch | Real, third-party |
 | MQTT broker | Eclipse Mosquitto | Real, third-party |
 | DNS / NTP | Our small services | Written here |
@@ -1307,7 +1356,7 @@ python scripts/gns3/run.py lab_lifecycle --stop
 1. The validator reads four YAML files and cross-checks them.
 2. Docker builds 19 images.
 3. GNS3 learns about those images as templates.
-4. The builder reads the YAML, resolves 48 nodes and 42 cables, assigns switch
+4. The builder reads the YAML, resolves nodes and physical links, assigns switch
    port numbers, creates the project, the nodes, and the cables, and sets each
    node's network settings.
 5. Starting brings containers up tier by tier.

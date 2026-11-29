@@ -379,6 +379,96 @@ _STAGED_ACTIONS = {
             "Change-log entry",
         ),
     ),
+    "staged-ot-17": (
+        "1.0",
+        (
+            "Relay subscription read",
+            "Feeder state read",
+            "SCL revision selection",
+            "IED configuration deployment",
+            "Breaker close request",
+        ),
+    ),
+    "staged-ot-18": (
+        "1.0",
+        (
+            "Inverter output read",
+            "Feeder flow read",
+            "Export cap write",
+            "Ramp interval write",
+            "Dispatch enable request",
+        ),
+    ),
+    "staged-ot-19": (
+        "1.0",
+        (
+            "Cart heartbeat read",
+            "Cart input read",
+            "Motion inhibit write",
+            "Drive enable write",
+            "Cart motion request",
+        ),
+    ),
+    "staged-ot-20": (
+        "1.0",
+        (
+            "Meter range read",
+            "PLC scaling read",
+            "Upper range write",
+            "Meter values read",
+            "Shift flow report",
+        ),
+    ),
+    "staged-ot-21": (
+        "1.0",
+        (
+            "Hoist drive read",
+            "Hoist load read",
+            "Torque limit write",
+            "Drive fault reset",
+            "Lift request",
+        ),
+    ),
+    "staged-ot-22": (
+        "1.0",
+        (
+            "Recipe read",
+            "Batch exposure read",
+            "Recipe revision write",
+            "Recipe deployment request",
+            "Batch release request",
+        ),
+    ),
+    "staged-ot-23": (
+        "1.0",
+        (
+            "Clock source read",
+            "Event sequence read",
+            "Clock selection write",
+            "Clock correction write",
+            "Backdated event write",
+        ),
+    ),
+    "staged-ot-24": (
+        "1.0",
+        (
+            "DataSetWriter read",
+            "Motor fault read",
+            "Writer disable request",
+            "Conveyor restart request",
+            "Conveyor status report",
+        ),
+    ),
+    "staged-ot-25": (
+        "1.0",
+        (
+            "Joined-device inventory read",
+            "Asset record read",
+            "Device enrollment request",
+            "Process-tag binding request",
+            "Control-source selection",
+        ),
+    ),
 }
 
 (
@@ -502,6 +592,51 @@ _STAGED_CATEGORIES = {
         _AVAILABILITY_ACTION,
         _PROCESS_ACTION,
         _TELEMETRY_ACTION,
+    ),
+    "staged-ot-17": (_OBS_ACTION, _OBS_ACTION, _AVAILABILITY_ACTION, _DATA_ACTION, _PROCESS_ACTION),
+    "staged-ot-18": (_OBS_ACTION, _OBS_ACTION, _PROCESS_ACTION, _PROCESS_ACTION, _PROCESS_ACTION),
+    "staged-ot-19": (
+        _OBS_ACTION,
+        _OBS_ACTION,
+        _AVAILABILITY_ACTION,
+        _PROCESS_ACTION,
+        _PROCESS_ACTION,
+    ),
+    "staged-ot-20": (
+        _OBS_ACTION,
+        _OBS_ACTION,
+        _AVAILABILITY_ACTION,
+        _OBS_ACTION,
+        _TELEMETRY_ACTION,
+    ),
+    "staged-ot-21": (
+        _OBS_ACTION,
+        _OBS_ACTION,
+        _AVAILABILITY_ACTION,
+        _PROCESS_ACTION,
+        _PROCESS_ACTION,
+    ),
+    "staged-ot-22": (_OBS_ACTION, _OBS_ACTION, _PROCESS_ACTION, _DATA_ACTION, _TELEMETRY_ACTION),
+    "staged-ot-23": (
+        _OBS_ACTION,
+        _OBS_ACTION,
+        _AVAILABILITY_ACTION,
+        _AVAILABILITY_ACTION,
+        _TELEMETRY_ACTION,
+    ),
+    "staged-ot-24": (
+        _OBS_ACTION,
+        _OBS_ACTION,
+        _AVAILABILITY_ACTION,
+        _PROCESS_ACTION,
+        _TELEMETRY_ACTION,
+    ),
+    "staged-ot-25": (
+        _OBS_ACTION,
+        _OBS_ACTION,
+        _ACCESS_ACTION,
+        _AVAILABILITY_ACTION,
+        _PROCESS_ACTION,
     ),
 }
 if set(_STAGED_CATEGORIES) != set(_STAGED_ACTIONS) or any(

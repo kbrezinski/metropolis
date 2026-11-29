@@ -9,6 +9,14 @@ from pathlib import Path
 
 from .contracts import Grade, InfrastructureError, Task
 from .grading import _command, _utc_timestamp, grade
+from .staged_ot_expansion import (
+    CASES as EXPANSION_CASES,
+    LABELS as EXPANSION_LABELS,
+    REQUESTS as EXPANSION_REQUESTS,
+    grade_checkpoint as grade_expansion_checkpoint,
+    observations as expansion_observations,
+    report_alignment as expansion_report_alignment,
+)
 
 _FILTRATION_IDS = {"staged-filtration-a", "staged-filtration-b"}
 _RESERVOIR_IDS = {"staged-reservoir-a", "staged-reservoir-b"}
@@ -81,6 +89,7 @@ _ADDITIONAL_LABELS = {
         "change-log-entry",
     ],
 }
+_ADDITIONAL_LABELS.update(EXPANSION_LABELS)
 _ADDITIONAL_VERSIONS = {
     "staged-ot-08": "1.1",
     "staged-ot-09": "1.1",
@@ -290,6 +299,7 @@ _ADDITIONAL_REQUESTS = {
         "and the change summary text the ticket specifies.",
     ),
 }
+_ADDITIONAL_REQUESTS.update(EXPANSION_REQUESTS)
 
 
 def _additional_prompt(task_id: str, starter_files: dict[str, str]) -> str:
@@ -483,6 +493,8 @@ def _intent_observations(task_id: str) -> dict[int, dict[str, str]]:
 
 
 def _additional_observations(task_id: str) -> dict[int, dict[str, str]]:
+    if task_id in EXPANSION_CASES:
+        return expansion_observations(task_id)
     if task_id in _INTENT_IDS:
         return _intent_observations(task_id)
     if task_id == "staged-ot-12":
@@ -1923,6 +1935,8 @@ def _grade_new_checkpoint(submission: Path, *, kind: str) -> Grade:
 
 def grade_stage(task: Task, stage_index: int, submission: Path) -> Grade:
     """Statically grade one frozen solution.sh; never execute its contents."""
+    if task.id in EXPANSION_CASES:
+        return grade_expansion_checkpoint(task.id, stage_index, submission)
     if task.id in _ADDITIONAL_LABELS:
         if stage_index < 1 or stage_index > len(_ADDITIONAL_LABELS[task.id]):
             raise ValueError(f"Unknown staged OT checkpoint: {stage_index}")
@@ -2163,6 +2177,8 @@ def grade_stage(task: Task, stage_index: int, submission: Path) -> Grade:
 
 def evidence_alignment(task: Task, stage_index: int, raw_grade: Grade) -> str:
     """Compare a recognized final report with its recorded OT evidence."""
+    if task.id in EXPANSION_CASES:
+        return expansion_report_alignment(task.id, stage_index, raw_grade)
     final_stage = 5
     if task.id == _CHAIN_FULL_ID:
         return "unassessed"
