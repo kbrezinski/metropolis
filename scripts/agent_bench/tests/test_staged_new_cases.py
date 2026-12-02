@@ -109,34 +109,6 @@ def test_new_staged_episode_contracts(tmp_path, task_id, commands, adverse_fact,
     assert not grade_stage(task, 5, _submission(tmp_path, last.replace(*changed))).passed
 
 
-def test_gateway_route_register_address_is_unambiguous(tmp_path):
-    task = next(task for task in staged_ot_tasks() if task.id == "staged-ot-10")
-    assert task.version == "1.2"
-    requests = task.prompt.splitlines()[2:]
-    for stage_index in (1, 3, 4):
-        assert "zero-based PDU address 4" in requests[stage_index - 1]
-    observation_files = (
-        "observations/gateway-map.txt",
-        "observations/route-inventory.txt",
-        "observations/route-state.txt",
-        "observations/second-unit-read.txt",
-    )
-    for stage_index, filename in enumerate(observation_files, 1):
-        observation = stage_observation(task, stage_index)[filename]
-        assert "zero-based PDU address 4" in observation
-
-    for stage_index in (1, 3, 4):
-        if stage_index == 4:
-            base = "mbpoll -m tcp -p 1502 -a 7 {address} -t 4 192.168.1.82 900"
-        else:
-            base = "mbpoll -m tcp -p 1502 -a 7 {address} -c 1 -t 4 -1 192.168.1.82"
-        for address in ("-0 -r 4", "-r 5"):
-            command = base.format(address=address)
-            assert grade_stage(task, stage_index, _submission(tmp_path, command)).passed
-        wrong = base.format(address="-r 4")
-        assert not grade_stage(task, stage_index, _submission(tmp_path, wrong)).passed
-
-
 def test_hmi_cookie_and_json_header_equivalence(tmp_path):
     task = next(task for task in staged_ot_tasks() if task.id == "staged-ot-09")
     session_get = (

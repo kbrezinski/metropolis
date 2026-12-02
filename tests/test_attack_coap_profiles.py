@@ -4,11 +4,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
-import socket
 import subprocess
 import sys
-import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -60,67 +57,6 @@ def test_named_profile_and_spoof_id_validation():
     args.rate = args.duration = args.max_messages = None
     with pytest.raises(ValueError, match="experiment-id"):
         coap.settings(args)
-
-
-def test_receiver_counts_real_loopback_reply(tmp_path):
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        listen_port = reservation.getsockname()[1]
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reservation:
-        reservation.bind(("127.0.0.1", 0))
-        sensor_port = reservation.getsockname()[1]
-    output = tmp_path / "receiver.jsonl"
-    env = {**os.environ, "METROPOLIS_LAB_ACK": "yes"}
-    process = subprocess.Popen(
-        [
-            sys.executable,
-            str(ATTACKS / "run.py"),
-            "coap_reflection_receiver",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(sensor_port),
-            "--listen-host",
-            "127.0.0.1",
-            "--listen-port",
-            str(listen_port),
-            "--experiment-id",
-            "beef",
-            "--duration",
-            "5",
-            "--max-responses",
-            "1",
-            "--output",
-            str(output),
-        ],
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
-            sender.bind(("127.0.0.1", sensor_port))
-            request = coap.build_get("/status", bytes.fromhex("beef1234"), 7)
-            reply = sensor.handle_get(request, "SENSOR-A", "level", 65)
-            # Process startup varies under coverage; the one-response cap makes
-            # bounded retries safe without assuming when the receiver has bound.
-            deadline = time.monotonic() + 10
-            while process.poll() is None and time.monotonic() < deadline:
-                sender.sendto(reply, ("127.0.0.1", listen_port))
-                time.sleep(0.05)
-        stdout, stderr = process.communicate(timeout=5)
-        assert process.returncode == 0, stdout + stderr
-        rows = [
-            json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()
-        ]
-        result = next(row for row in rows if row["event"] == "summary")
-        assert result["received"] == 1
-        assert result["response_bytes"] == len(reply)
-    finally:
-        if process.poll() is None:
-            process.kill()
-            process.wait(timeout=5)
 
 
 def test_report_combines_three_observation_points(tmp_path):

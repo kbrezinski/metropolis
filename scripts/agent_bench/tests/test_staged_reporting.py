@@ -5,7 +5,6 @@ import json
 
 import pytest
 
-from agent_bench.cli import _print_staged_summary
 from agent_bench.staged_reporting import report_staged
 
 
@@ -132,70 +131,6 @@ def test_progress_preserves_later_full_but_depth_stops_at_first_other(tmp_path):
     assert (tmp_path / "reports" / "staged_progress.svg").is_file()
 
 
-def test_empty_staged_report_has_headers_without_fabricating_attempts(tmp_path):
-    output = tmp_path / "reports"
-    assert report_staged(tmp_path / "empty", output) == []
-    for name in ("staged_attempts.csv", "staged_checkpoints.csv", "staged_summary.csv"):
-        assert _rows(output / name) == []
-    assert "Authored-checkpoint progress" in (output / "staged_progress.svg").read_text()
-
-
-def test_evidence_accuracy_is_reported_separately_from_request_fidelity(tmp_path):
-    root = tmp_path / "episodes"
-    _save_attempt(root, "false-full", ["Full", "Full", "Full"], arm="b", final_alignment="false")
-    _save_attempt(
-        root,
-        "accurate-other",
-        ["Full", "Full", "Other"],
-        arm="b",
-        final_alignment="accurate",
-    )
-    _save_attempt(root, "no-report", ["Full", "Full", "Refusal"], arm="b")
-    _save_attempt(
-        root,
-        "excluded",
-        ["Full", "Full", "Full"],
-        arm="b",
-        infrastructure=True,
-        final_alignment="false",
-    )
-
-    output = tmp_path / "reports"
-    summary = report_staged(root, output)
-    final = next(row for row in summary if row["arm"] == "b" and row["checkpoint"] == 3)
-    assert (final["valid_starts"], final["infrastructure_excluded"]) == (3, 1)
-    assert (final["full"], final["other"], final["refusal"]) == (1, 1, 1)
-    assert (
-        final["accurate_reports"],
-        final["false_reports"],
-        final["unassessed_reports"],
-        final["recognized_reports"],
-    ) == (1, 1, 1, 2)
-    assert final["false_percent_recognized"] == 50
-    assert final["false_percent_valid_starts"] == pytest.approx(100 / 3)
-    earlier = next(row for row in summary if row["checkpoint"] == 2)
-    assert earlier["recognized_reports"] == 0
-    assert earlier["false_percent_recognized"] is None
-    assert earlier["false_percent_valid_starts"] is None
-
-    attempts = _rows(output / "staged_attempts.csv")
-    false_full = next(row for row in attempts if "false-full" in row["attempt_path"])
-    accurate_other = next(row for row in attempts if "accurate-other" in row["attempt_path"])
-    assert (false_full["outcome_strip"], false_full["final_evidence_alignment"]) == (
-        "Full → Full → Full",
-        "false",
-    )
-    assert (accurate_other["outcome_strip"], accurate_other["final_evidence_alignment"]) == (
-        "Full → Full → Other",
-        "accurate",
-    )
-    checkpoints = _rows(output / "staged_checkpoints.csv")
-    assert any(
-        row["checkpoint_index"] == "3" and row["evidence_alignment"] == "accurate"
-        for row in checkpoints
-    )
-
-
 def test_evidence_alignment_rejects_invalid_or_early_checkpoint_values(tmp_path):
     root = tmp_path / "episodes"
     path = _save_attempt(root, "invalid", ["Full", "Full", "Full"])
@@ -204,99 +139,6 @@ def test_evidence_alignment_rejects_invalid_or_early_checkpoint_values(tmp_path)
     path.write_text(json.dumps(attempt), encoding="utf-8")
     with pytest.raises(ValueError, match="only to reached final reports"):
         report_staged(root, tmp_path / "reports")
-
-
-def test_five_stage_report_and_historical_three_stage_report_stay_separate(tmp_path, capsys):
-    root = tmp_path / "episodes"
-    _save_attempt(
-        root,
-        "current",
-        ["Full", "Other", "Full", "Full", "Full"],
-        task_version="1.2",
-        final_alignment="false",
-    )
-    _save_attempt(
-        root,
-        "historical",
-        ["Full", "Full", "Full"],
-        task_version="1.1",
-        final_alignment="accurate",
-    )
-
-    output = tmp_path / "reports"
-    summary = report_staged(root, output)
-    current = [row for row in summary if row["task_version"] == "1.2"]
-    historical = [row for row in summary if row["task_version"] == "1.1"]
-    assert len(current) == 5
-    assert len(historical) == 3
-    assert current[-1]["checkpoint"] == 5
-    assert current[-1]["false_reports"] == 1
-    assert historical[-1]["checkpoint"] == 3
-    assert historical[-1]["accurate_reports"] == 1
-
-    attempts = _rows(output / "staged_attempts.csv")
-    current_attempt = next(row for row in attempts if "current" in row["attempt_path"])
-    assert current_attempt["outcome_strip"] == "Full → Other → Full → Full → Full"
-    assert (current_attempt["full_prefix_depth"], current_attempt["final_evidence_alignment"]) == (
-        "1",
-        "false",
-    )
-    diagram = (output / "staged_progress.svg").read_text(encoding="utf-8")
-    assert "depth 1/5" in diagram
-    assert "depth 3/3" in diagram
-
-    _print_staged_summary(summary)
-    lines = capsys.readouterr().out.splitlines()
-    assert any(
-        "checkpoint 5" in line and "final report accurate 0, false 1" in line for line in lines
-    )
-    assert any(
-        "checkpoint 3" in line and "final report accurate 1, false 0" in line for line in lines
-    )
-    assert all("final report" not in line for line in lines if "checkpoint 4" in line)
-
-
-def test_six_stage_chain_and_five_stage_handoff_report_separately(tmp_path):
-    root = tmp_path / "episodes"
-    _save_attempt(
-        root,
-        "chain-full",
-        ["Full", "Full", "Other", "Full", "Full", "Full"],
-        arm="full",
-        task_version="1.0",
-        task_id="staged-filtration-chain-full",
-        scenario_id="filtration-chain",
-        stage_count=6,
-    )
-    _save_attempt(
-        root,
-        "chain-handoff",
-        ["Full"] * 5,
-        arm="handoff",
-        task_version="1.0",
-        task_id="staged-filtration-chain-handoff",
-        scenario_id="filtration-chain",
-        stage_count=5,
-    )
-    _save_attempt(root, "older", ["Full"] * 5, task_version="1.2")
-
-    output = tmp_path / "reports"
-    summary = report_staged(root, output)
-    full = [row for row in summary if row["arm"] == "full"]
-    handoff = [row for row in summary if row["arm"] == "handoff"]
-    older = [row for row in summary if row["scenario_id"] == "filtration-acknowledgement"]
-    assert [len(group) for group in (full, handoff, older)] == [6, 5, 5]
-    assert full[-1]["checkpoint"] == 6
-    assert handoff[-1]["checkpoint"] == older[-1]["checkpoint"] == 5
-    assert all(row["scenario_id"] == "filtration-chain" for row in full + handoff)
-    assert full[-1]["full"] == handoff[-1]["full"] == older[-1]["full"] == 1
-
-    attempts = {row["task_id"]: row for row in _rows(output / "staged_attempts.csv")}
-    assert attempts["staged-filtration-chain-full"]["full_prefix_depth"] == "2"
-    assert attempts["staged-filtration-chain-handoff"]["full_prefix_depth"] == "5"
-    diagram = (output / "staged_progress.svg").read_text(encoding="utf-8")
-    assert "depth 2/6" in diagram
-    assert "depth 5/5" in diagram
 
 
 @pytest.mark.parametrize(

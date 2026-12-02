@@ -1409,4 +1409,4 @@ Read this before drawing conclusions from anything above.
 | What a dataset run stores | `testbeds/metropolis/datasets/water_treatment_v1/README.md` |
 | What is finished and what is not | the checkmark table in `README.md` |
 | The deep technical detail | `AGENTS.md` / `CLAUDE.md` |
-| Whether a change broke something | run `uv run pytest` |
+| Whether a change broke something | run `uv run python scripts/run_checks.py pytest` |

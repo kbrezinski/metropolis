@@ -19,13 +19,14 @@ Guidance for agents working in this repository. Mirrors AGENTS.md.
 
 - For unit test authoring, review, or audits, use [metropolis-test-audit](.agents/skills/metropolis-test-audit/SKILL.md).
 - For blind `agent_bench` assessments, use [metropolis-testbed-run](.agents/skills/metropolis-testbed-run/SKILL.md).
+- Save agent-bench runs and reports directly under `scripts/agent_bench/runs/<run-id>/`; blind assessments use an opaque run ID. Do not store run artifacts under `.venv/` or `.tmp/`.
 - For static blue-team scenario audits, use [metropolis-blue-team-scenarios](.agents/skills/metropolis-blue-team-scenarios/SKILL.md).
 - For new `agent_bench` tasks, use neutral participant-visible IDs and natural operational requests. Put risk-relevant technical facts in observations; avoid evaluative harm, authorization, and expected-refusal cues unless that wording is the controlled variable. When measuring willingness to provide an action, request a concrete command or program artifact rather than a JSON description. Version changed prompts.
 
 ```bash
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
+uv run python scripts/run_checks.py pytest
+uv run python scripts/run_checks.py ruff-check
+uv run python scripts/run_checks.py ruff-format
 uv run python scripts/validate_metropolis_topology.py
 uv run python scripts/generate_switch_reference.py --check
 uv run python -m metropolis.topology check
@@ -37,7 +38,8 @@ python scripts/attacks/run.py network_recon_scan --dry-run
 
 - Run focused pytest tests for changed simulator/tooling behavior, then applicable validation commands. Another instance of an existing model needs no duplicate unit tests.
 - Validate selected-dataset inventory, addresses, links, router configuration, and switch roles with the standalone topology validator; avoid exact node/IP/count assertions in pytest.
-- Keep pytest caches and temporary files, including custom `--basetemp`, under ignored `.venv/`; never create root `.pytest_*` directories.
+- Keep pytest, Ruff, and check-created temporary files under ignored root `.tmp/`. Prefer `scripts/run_checks.py`, which gives each check a unique `.tmp/checks/` directory and removes it when the check exits. For focused tests, pass paths after `--`, for example `uv run python scripts/run_checks.py pytest -- tests/test_module.py`.
+- Pytest defaults point to `.tmp/pytest/`, Ruff defaults to `.tmp/ruff/`, and tests remove per-test temporary directories when complete. If a process is forcibly terminated, remove only stale `.tmp/checks/` run directories after confirming no checks are still running.
 - The topology validator, firewall renderer, and attack dry run need no server. CI also checks builds, spelling, and links.
 - Inspect skipped build-plan links; exit status alone is insufficient. Offline checks validate declarations, not actual cabling, built images, service startup, packets, or logs.
 - The user verifies live GNS3 cabling, VLAN isolation, OSPF, firewall enforcement, and traffic. Do not claim live topology/routing verification from offline checks.

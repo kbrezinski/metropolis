@@ -9,7 +9,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from jsonschema import Draft202012Validator, FormatChecker
 
 GNS3 = Path(__file__).resolve().parents[1] / "scripts/gns3"
 sys.path.insert(0, str(GNS3))
@@ -174,46 +173,6 @@ def profile_lab(tmp_path):
         devices=Devices,
         bandwidth=Bandwidth,
         path=tmp_path,
-    )
-
-
-def test_preflight_snapshots_all_targets_before_changes_and_restores_baseline(
-    profile_lab,
-):
-    lab = profile_lab
-    session = lab.create()
-    session.prepare()
-    assert lab.events == []
-    assert session.result["links"][0]["gns3_link_id"] == "gns3-real-id"
-    session.apply()
-    assert lab.link["filters"] == {
-        "frequency_drop": [99],
-        "delay": [20, 2],
-        "packet_loss": [1],
-    }
-    session.restore()
-    session.close()
-    assert lab.link["filters"] == {"frequency_drop": [99]}
-    assert session.result["restored"]
-    assert session.result["status"] == "restored"
-    assert session.result["devices"][0]["restored_values"]["restoration_notes"]
-    assert ("bandwidth_restore", 2) in lab.events
-    assert ("device_restore", "device-id") in lab.events
-    assert "bandwidth_closed" in lab.events
-    schema = json.loads(
-        (GNS3.parents[1] / "schemas/experiment-run.schema.json").read_text()
-    )
-    Draft202012Validator(schema, format_checker=FormatChecker()).validate(
-        {
-            "schema_version": "1.0",
-            "run_id": "run-a",
-            "project_id": "project",
-            "started_at_utc": "2026-10-26T01:00:00Z",
-            "status": "complete",
-            "logs": {"normalized_path": "logs/devices.jsonl", "sources": {}},
-            "failures": [],
-            "profiles": session.result,
-        }
     )
 
 

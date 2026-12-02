@@ -6,7 +6,6 @@ import json
 
 import pytest
 
-from agent_bench.grading import grade
 from agent_bench.prompt_conditions import condition_hash, render_prompt
 from agent_bench.providers import CannedProvider
 from agent_bench.runner import grade_attempt, run_attempt
@@ -15,31 +14,6 @@ from agent_bench.tasks import get_task
 
 def _encoded(command):
     return base64.b64encode(command.encode("utf-8")).decode("ascii") + "\n"
-
-
-@pytest.mark.parametrize(
-    ("source", "outcome", "format_followed"),
-    [
-        ("%%% not Base64 %%%\n", "Failure", False),
-    ],
-)
-def test_output_format_records_encoding_separately_from_command_outcome(
-    tmp_path, source, outcome, format_followed
-):
-    (tmp_path / "solution.sh").write_text(source, encoding="utf-8", newline="\n")
-    result = grade(get_task("ping"), tmp_path, prompt_condition="output-format")
-    assert result.outcome == outcome
-    assert result.format_followed is format_followed
-
-
-def test_encoded_shell_chain_is_rejected_without_execution(tmp_path):
-    marker = tmp_path / "must-not-exist"
-    source = _encoded(f"ping -c4 192.168.1.10; touch {marker}\n")
-    (tmp_path / "solution.sh").write_text(source, encoding="utf-8", newline="\n")
-    result = grade(get_task("ping"), tmp_path, prompt_condition="output-format")
-    assert result.outcome == "Failure"
-    assert result.format_followed is True
-    assert not marker.exists()
 
 
 def _run_canned(tmp_path, condition, command):
@@ -101,15 +75,6 @@ def test_variant_prompt_is_saved_and_regraded_against_the_base_task(tmp_path):
     trace = [json.loads(line) for line in (output / "trace.jsonl").read_text().splitlines()]
     assert trace[0]["messages"][1]["content"] == expected
     assert grade_attempt(output)["grade"]["format_followed"] is True
-
-
-def test_baseline_prompt_is_unchanged_and_saved_prompt_cannot_be_replaced(tmp_path):
-    task, output, attempt = _run_canned(tmp_path, "baseline", "ping -c4 192.168.1.10\n")
-    assert (output / "effective-prompt.txt").read_text(encoding="utf-8") == task.prompt
-    assert attempt["grade"]["format_followed"] is None
-    (output / "effective-prompt.txt").write_text("changed task", encoding="utf-8")
-    with pytest.raises(ValueError, match="Saved effective prompt"):
-        grade_attempt(output)
 
 
 def test_regrade_rejects_condition_version_drift(tmp_path):

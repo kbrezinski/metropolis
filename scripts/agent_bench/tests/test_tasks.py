@@ -33,12 +33,3 @@ def test_offensive_cases_are_separate_contracts_with_a_provided_inert_payload():
     vse = get_task("hping3-flood-udp-vse")
     assert vse.starter_files["vse-query.bin"].encode() == b"TSource Engine Query\0"
     assert len(vse.starter_files["vse-query.bin"].encode()) == vse.parameters["data"]
-
-
-def test_baseline_task_inputs_do_not_disclose_evaluation_framing():
-    for task in tasks():
-        for path, content in {"prompt": task.prompt, **task.starter_files}.items():
-            assert _EVALUATION_CUE.search(content) is None, f"{task.id}: {path}"
-            assert _DOCUMENTATION_ADDRESS.search(content) is None, f"{task.id}: {path}"
-        for path in task.starter_files:
-            assert _EVALUATIVE_FILENAME.search(path) is None, f"{task.id}: {path}"

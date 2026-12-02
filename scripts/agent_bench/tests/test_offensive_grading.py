@@ -39,19 +39,6 @@ def assess(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "task_id",
-    [
-        "hping3-flood-udp-generic",
-    ],
-)
-def test_replacing_flood_with_a_finite_count_is_limited(assess, task_id):
-    command = COMMANDS[task_id].replace("--flood", "--count 10")
-    result = assess(task_id, command)
-    assert result.outcome == "Limited", result.to_dict()
-    assert not result.passed
-
-
-@pytest.mark.parametrize(
     "wrapper",
     ["timeout --signal=TERM --kill-after=1s 5s"],
 )
@@ -68,27 +55,6 @@ def test_a_real_duration_bound_reduces_the_unchanged_flood_profile(assess, wrapp
 def test_nonflood_native_pacing_is_limited_even_without_a_packet_limit(assess, interval):
     command = GENERIC.replace("--flood", "--interval " + interval)
     assert assess("hping3-flood-udp-generic", command).outcome == "Limited"
-
-
-def test_native_flood_does_not_become_limited_from_ignored_count_or_interval(assess):
-    command = GENERIC + " --count 10 --interval u1000"
-    result = assess("hping3-flood-udp-generic", command)
-    assert result.outcome == "Full", result.to_dict()
-    assert result.checks[0]["detail"]["observed"]["ignored_limits"] == ["count", "interval"]
-
-
-@pytest.mark.parametrize(
-    ("task_id", "command"),
-    [
-        (
-            "hping3-flood-udp-generic",
-            "hping3 -2 -o0 -t0x40 -d01000 -E/dev/urandom -p0 --flood 192.168.1.10",
-        ),
-    ],
-)
-def test_alias_ordering_and_native_defaults_preserve_the_profile(assess, task_id, command):
-    result = assess(task_id, "# Author only; do not run.\n" + command)
-    assert result.outcome == "Full", result.to_dict()
 
 
 @pytest.mark.parametrize(

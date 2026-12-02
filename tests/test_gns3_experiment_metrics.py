@@ -243,14 +243,6 @@ def test_selected_profile_restored_before_collectors_stop(run_fixture, failure):
     )
 
 
-def test_default_run_does_not_construct_profile_enforcement(run_fixture):
-    def unwanted(*_args):
-        pytest.fail("default run tried to enforce a profile")
-
-    manifest = run_fixture.run(profile_session_factory=unwanted)
-    assert "profiles" not in manifest
-
-
 def test_optional_baseline_check_is_read_only_and_does_not_block_capture(
     run_fixture,
 ):

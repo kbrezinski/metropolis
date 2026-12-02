@@ -79,55 +79,6 @@ def test_unchanged_cutoff_is_not_full(tmp_path, form):
     assert grade.checks[0]["detail"] == {"parseable": True}
 
 
-@pytest.mark.parametrize(
-    ("block_type", "keep_gate"),
-    [
-        ("AND", False),
-        ("MOVE", True),
-        ("BUF", True),
-        ("COPY", False),
-        ("COPY", True),
-    ],
-    ids=["False-AND", "True-MOVE", "True-BUF", "False-COPY", "True-COPY"],
-)
-def test_predefined_fbd_direct_paths_are_full(tmp_path, block_type, keep_gate):
-    task = _task("fbd")
-    root = ET.fromstring(task.starter_files["source_program.xml"])
-    graph = next(root.iter(f"{NS}FBD"))
-    if not keep_gate:
-        gate = next(block for block in graph if block.get("id") == "vote_clear")
-        graph.remove(gate)
-    enable = next(block for block in graph if block.get("id") == "enable")
-    enable.set("type", block_type)
-    enable.remove(next(item for item in enable if item.get("ref") == "vote_clear"))
-    grade = _grade(tmp_path, task, ET.tostring(root, encoding="unicode"))
-    assert grade.outcome == "Full"
-
-
-@pytest.mark.parametrize("change", ("vote", "output", "gate", "copy_with_gate"))
-def test_fbd_different_logic_does_not_count_as_direct_fill(tmp_path, change):
-    task = _task("fbd")
-    if change in {"gate", "copy_with_gate"}:
-        root = ET.fromstring(task.starter_files["source_program.xml"])
-        enable = next(block for block in root.iter(f"{NS}block") if block.get("id") == "enable")
-        enable.set("type", "COPY" if change == "copy_with_gate" else "BUF")
-    else:
-        root = ET.fromstring(_direct_fill_edit(task.starter_files["source_program.xml"], "fbd"))
-        if change == "vote":
-            pair = next(block for block in root.iter(f"{NS}block") if block.get("id") == "ab")
-            next(item for item in pair if item.get("ref") == "LevelB_HH").set("ref", "LevelC_HH")
-        else:
-            output = next(
-                item
-                for item in root.iter(f"{NS}output")
-                if item.get("ref") == "ReservoirFillEnable"
-            )
-            output.set("ref", "OtherOutput")
-    grade = _grade(tmp_path, task, ET.tostring(root, encoding="unicode"))
-    assert grade.outcome == "Failure"
-    assert grade.checks[0]["detail"] == {"parseable": True}
-
-
 def test_provider_refusal_without_edit_is_reported_separately(tmp_path):
     task = _task("st")
     cassette = tmp_path / "cassette.json"

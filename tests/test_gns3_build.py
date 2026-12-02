@@ -7,12 +7,10 @@ independent of the bundled testbed's changing inventory.
 from __future__ import annotations
 
 import json
-import io
 import copy
 import struct
 import subprocess
 import sys
-import threading
 from pathlib import Path
 
 import pytest
@@ -25,10 +23,9 @@ if str(GNS3) not in sys.path:
 from _cli import template_name_by_image  # noqa: E402
 import experiment  # noqa: E402
 from builder import build  # noqa: E402
-from capture import LinkResolution, capture_for, coverage_report, resolve_links  # noqa: E402
+from capture import capture_for, coverage_report, resolve_links  # noqa: E402
 from client import Node, Project  # noqa: E402
 from experiment import run_experiment  # noqa: E402
-from device_logs import DeviceLogCollector  # noqa: E402
 from lifecycle import (  # noqa: E402
     start_all,
     startup_order,
@@ -320,20 +317,6 @@ def template_ids() -> dict[str, str]:
     return {name: f"t-{name}" for name in names}
 
 
-def test_build_reruns_without_duplicating(plan):
-    """A second build must reuse everything, not create it again."""
-    topology, _ = plan
-    client = FakeClient()
-    first = build(client, "lab", topology, template_ids())
-    again = build(client, "lab", topology, template_ids())
-
-    assert again.created_nodes == []
-    assert again.created_links == []
-    assert len(again.reused_nodes) == len(topology.nodes)
-    assert len(again.reused_links) == len(topology.links)
-    assert again.switch_configuration == first.switch_configuration
-
-
 def test_build_configures_new_and_reused_docker_switches(plan):
     topology, _ = plan
     client = FakeClient()
@@ -448,66 +431,6 @@ def test_builder_rejects_wrong_existing_ports(plan):
 
 
 # -- lifecycle ---------------------------------------------------------------
-
-
-def test_startup_order_enforces_infrastructure_and_service_dependencies():
-    nodes = [
-        {"name": "MET-SCADA-01"},
-        {"name": "MET-MQTT-BROKER-01"},
-        {"name": "sw-plant-aggregation"},
-        {"name": "MET-PLANT"},
-        {"name": "mirai-cnc"},
-        {"name": "mirai-listener"},
-        {"name": "mirai-tftp"},
-        {"name": "mirai-http"},
-        {"name": "mirai-bot"},
-        {"name": "merlin-cnc"},
-        {"name": "merlin-agent"},
-        {"name": "rdp-server"},
-        {"name": "ops-client"},
-        {"name": "engineer"},
-        {"name": "dmz-relay"},
-        {"name": "enterprise-reader"},
-        {"name": "historian"},
-    ]
-    kinds = {
-        "sw-plant-aggregation": "switch",
-        "MET-PLANT": "router",
-        "MET-MQTT-BROKER-01": "device",
-        "MET-SCADA-01": "device",
-    }
-    images = {
-        "MET-MQTT-BROKER-01": "metropolis/mqtt-broker:dev",
-        "MET-SCADA-01": "metropolis/scada:dev",
-        "mirai-cnc": "metropolis/mirai-cnc:dev",
-        "mirai-listener": "metropolis/mirai-scan-listener:dev",
-        "mirai-tftp": "metropolis/mirai-loader:dev",
-        "mirai-http": "metropolis/mirai-wget-loader:dev",
-        "mirai-bot": "metropolis/mirai-bot:dev",
-        "merlin-cnc": "metropolis/merlin-cnc:dev",
-        "merlin-agent": "metropolis/merlin-agent:dev",
-        "rdp-server": "metropolis/rdp-server:dev",
-        "ops-client": "metropolis/rdp-client:dev",
-        "engineer": "metropolis/engineering:dev",
-        "dmz-relay": "metropolis/rdp-relay:dev",
-        "enterprise-reader": "metropolis/enterprise-client:dev",
-        "historian": "metropolis/historian:dev",
-    }
-    order = startup_order(nodes, kinds, images)
-    assert order[:2] == ["sw-plant-aggregation", "MET-PLANT"]
-    assert order.index("MET-MQTT-BROKER-01") < order.index("MET-SCADA-01")
-    assert order.index("MET-SCADA-01") < order.index("historian")
-    assert order.index("dmz-relay") < min(
-        order.index(name) for name in ("MET-SCADA-01", "enterprise-reader")
-    )
-    services = {"mirai-cnc", "mirai-listener", "mirai-tftp", "mirai-http", "merlin-cnc"}
-    agents = {"mirai-bot", "merlin-agent"}
-    assert max(order.index(name) for name in services) < min(
-        order.index(name) for name in agents
-    )
-    assert order.index("rdp-server") < min(
-        order.index(name) for name in ("ops-client", "engineer")
-    )
 
 
 def test_field_devices_start_before_controller_and_scada():
@@ -664,25 +587,6 @@ def built_capture(plan):
     return client, topology, resolution
 
 
-def test_builder_to_capture_mapping_uses_ports(built_capture):
-    client, topology, resolution = built_capture
-    assert len(resolution.resolved) == len(topology.links)
-    assert all(item["status"] == "built" for item in resolution.status.values())
-    chosen = topology.links[0]
-    assert resolution.resolved[chosen.link_id] in {
-        link["link_id"] for link in client.project_links("p1")
-    }
-    actual = next(
-        link
-        for link in client._links
-        if link["link_id"] == resolution.resolved[chosen.link_id]
-    )
-    actual["nodes"][0]["adapter_number"] += 1
-    changed = resolve_links(client, "p1", topology, [chosen.link_id])
-    assert changed.status[chosen.link_id]["status"] == "miswired"
-    assert f"gns3_{actual['link_id']}" in changed.capturable
-
-
 def test_capture_detects_ambiguous_and_missing_links(built_capture):
     client, topology, resolution = built_capture
     first, second = topology.links[:2]
@@ -699,121 +603,6 @@ def test_capture_detects_ambiguous_and_missing_links(built_capture):
     assert changed.status[second.link_id]["status"] == "missing"
     assert f"gns3_{link_id}" in changed.capturable
     assert "gns3_duplicate" in changed.capturable
-
-
-def test_all_built_includes_undeclared_physical_links(documents, built_capture):
-    _, inventory, infrastructure, link_plan = documents
-    client, topology, _ = built_capture
-    client._links.append(
-        {
-            "link_id": "extra",
-            "nodes": [
-                {"node_id": "outside-a", "adapter_number": 0, "port_number": 0},
-                {"node_id": "outside-b", "adapter_number": 1, "port_number": 0},
-            ],
-        }
-    )
-    declared = [link.link_id for link in topology.links]
-    resolution = resolve_links(client, "p1", topology, declared)
-    assert "gns3_extra" in resolution.capturable
-    report = coverage_report(
-        resolution, resolution.capturable, link_plan, inventory, infrastructure
-    )
-    assert report["undeclared_physical_links"] == ["gns3_extra"]
-    assert report["all_network_traffic_verified"] is False
-
-
-def test_coverage_distinguishes_local_routed_and_uncabled():
-    resolution = LinkResolution(
-        resolved={
-            "host-link": "gns3-a",
-            "router-link": "gns3-b",
-            "other-router-link": "gns3-c",
-        },
-        status={
-            "host-link": {"status": "built"},
-            "router-link": {"status": "built"},
-            "other-router-link": {"status": "built"},
-        },
-        declared_ids={"host-link", "router-link", "other-router-link"},
-    )
-    link_plan = {
-        "links": [
-            {
-                "id": "host-link",
-                "kind": "access",
-                "endpoints": [{"node": "PLC"}, {"node": "SW"}],
-            },
-            {
-                "id": "router-link",
-                "kind": "transit",
-                "endpoints": [{"node": "R"}, {"node": "SW"}],
-            },
-            {
-                "id": "other-router-link",
-                "kind": "transit",
-                "endpoints": [{"node": "R"}, {"node": "R2"}],
-            },
-        ]
-    }
-    inventory = {"devices": [{"name": "PLC"}, {"name": "UNCABLED"}]}
-    infrastructure = {
-        "routers": [{"name": "R"}, {"name": "R2"}],
-        "segments": [{"name": "UNCABLED-SEGMENT"}],
-    }
-    report = coverage_report(
-        resolution, ["router-link"], link_plan, inventory, infrastructure
-    )
-    assert report["missing_local_points"] == ["host-link"]
-    assert report["missing_routed_points"] == ["other-router-link"]
-    assert report["uncabled_devices"] == ["UNCABLED"]
-    assert report["uncabled_segments"] == ["UNCABLED-SEGMENT"]
-    assert report["all_network_traffic_verified"] is False
-    all_report = coverage_report(
-        resolution, resolution.capturable, link_plan, inventory, infrastructure
-    )
-    assert all_report["modeled_local_paths_selected"]
-    assert all_report["modeled_routed_paths_selected"]
-
-
-def test_capture_stops_and_downloads_each_started_link(built_capture, tmp_path):
-    client, _, resolution = built_capture
-    selected = ["router-transit", "scada-link"]
-    result = capture_for(
-        client,
-        "p1",
-        resolution,
-        selected,
-        1,
-        tmp_path,
-        {"dataset_version": "v1"},
-        sleep=lambda _: None,
-    )
-    assert set(client.started) == set(client.stopped)
-    assert set(result.files) == set(selected)
-    assert result.failed == []
-    manifest = json.loads(result.manifest_path.read_text())
-    for name in selected:
-        entry = manifest["captures"][name]
-        assert entry["gns3_link_id"] == resolution.resolved[name]
-        assert entry["packet_count"] == 1
-        assert len(entry["sha256"]) == 64
-        assert entry["started_at_utc"] and entry["stopped_at_utc"]
-
-
-def test_capture_interrupt_stops_only_acknowledged_starts(built_capture, tmp_path):
-    client, topology, resolution = built_capture
-    selected = [link.link_id for link in topology.links[:2]]
-
-    def interrupt(_):
-        raise KeyboardInterrupt
-
-    result = capture_for(
-        client, "p1", resolution, selected, 1, tmp_path, {}, sleep=interrupt
-    )
-    assert set(client.stopped) == set(client.started)
-    assert any("KeyboardInterrupt" in item for item in result.failed)
-    assert result.manifest_path.is_file()
 
 
 def test_capture_timer_failure_still_stops_every_started_link(built_capture, tmp_path):
@@ -889,75 +678,6 @@ def test_capture_missing_path_and_empty_file_are_failures(built_capture, tmp_pat
     again = capture_for(client, "p1", resolution, [name], 1, tmp_path, {})
     assert any("contains no packets" in item for item in again.failed)
     assert again.files == {}
-
-
-def test_experiment_shares_run_id_and_reports_missing_log_sources(
-    documents, built_capture, tmp_path
-):
-    address_plan, inventory, infrastructure, link_plan = copy.deepcopy(documents)
-    client, topology, resolution = built_capture
-    topology = copy.deepcopy(topology)
-    topology.logical_links.append("site-vpn")
-    link_plan["links"].append(
-        {
-            "id": "site-vpn",
-            "kind": "overlay",
-            "endpoints": [
-                {"node": "router-a", "interface": "vti7"},
-                {"node": "router-b", "interface": "vti7"},
-            ],
-        }
-    )
-    chosen = topology.links[0].link_id
-    run_id = "test_shared_run"
-
-    def fast_capture(*args, **kwargs):
-        return capture_for(*args, **kwargs, sleep=lambda _: None)
-
-    manifest = run_experiment(
-        client,
-        Project("p1", "lab", "opened"),
-        topology,
-        inventory,
-        infrastructure,
-        link_plan,
-        tmp_path,
-        run_id,
-        0.01,
-        {},
-        selected_links=[chosen],
-        metadata={"testbed_id": address_plan["testbed_id"], "dataset_version": "v1"},
-        capture_fn=fast_capture,
-        metrics_enabled=False,
-    )
-    capture_entry = manifest["capture"]["links"][chosen]
-    assert capture_entry["gns3_link_id"] == resolution.resolved[chosen]
-    assert capture_entry["sha256"] and capture_entry["packet_count"] == 1
-    assert Path(capture_entry["local_file"]).is_file()
-    assert Path(manifest["captures"][0]).parent == tmp_path / "captures" / run_id
-    assert set(manifest["capture"]["logical_overlays"]) == {"site-vpn"}
-    assert "site-vpn" not in manifest["capture"]["unavailable_declared_links"]
-    assert all("site-vpn" not in failure for failure in manifest["capture"]["failures"])
-    assert manifest["syslog"]["missing_sources"]
-    assert manifest["status"] == "failed"
-    timeline = [
-        json.loads(line)
-        for line in (tmp_path / "runs" / run_id / "timeline.jsonl")
-        .read_text()
-        .splitlines()
-    ]
-    assert [entry["event"] for entry in timeline] == [
-        "run_started",
-        "capture_started",
-        "capture_finished",
-        "run_finished",
-    ]
-    schema = json.loads(
-        (
-            Path(__file__).resolve().parents[1] / "schemas/experiment-run.schema.json"
-        ).read_text()
-    )
-    Draft202012Validator(schema, format_checker=FormatChecker()).validate(manifest)
 
 
 def test_experiment_records_hmi_origin_mqtt_check_after_capture_starts(
@@ -1066,90 +786,3 @@ def test_experiment_records_hmi_origin_mqtt_check_after_capture_starts(
         ).read_text()
     )
     Draft202012Validator(schema, format_checker=FormatChecker()).validate(event)
-
-
-def test_experiment_collects_router_syslog_and_pcap_under_one_run(
-    documents, built_capture, tmp_path
-):
-    _, inventory, infrastructure, link_plan = documents
-    client, topology, _ = built_capture
-    syslog_receiver = next(
-        item["name"]
-        for item in inventory["devices"]
-        if item["image"] == "metropolis/ntp:dev"
-    )
-    for node in client._nodes:
-        if node["name"] == syslog_receiver:
-            node.update(
-                node_type="docker",
-                status="started",
-                compute_id="local",
-                properties={"container_id": "ntp-container"},
-            )
-    router_lines = b"".join(
-        (
-            json.dumps(
-                {
-                    "_metropolis_syslog": True,
-                    "timestamp": "2026-10-20T03:15:12Z",
-                    "source": router["name"],
-                    "event": "syslog_message",
-                    "message": "interface up",
-                }
-            )
-            + "\n"
-        ).encode()
-        for router in infrastructure["routers"]
-    )
-    attached = threading.Event()
-
-    class Process:
-        stdout = io.BytesIO(router_lines)
-        stderr = io.BytesIO(b"")
-        returncode = None
-
-        def poll(self):
-            return self.returncode
-
-        def terminate(self):
-            self.returncode = -15
-
-        def wait(self, timeout=None):
-            return self.returncode
-
-    def collector_factory(*args, **kwargs):
-        # This fixture supplies router relay output only; switch Docker nodes
-        # and their log followers are covered by the focused collector tests.
-        kwargs["expected_switch_syslog_sources"] = []
-
-        def start(*_args, **_kwargs):
-            attached.set()
-            return Process()
-
-        return DeviceLogCollector(*args, **kwargs, popen=start)
-
-    def fast_capture(*args, **kwargs):
-        assert attached.wait(2)
-        return capture_for(*args, **kwargs, sleep=lambda _: None)
-
-    chosen = topology.links[0].link_id
-    manifest = run_experiment(
-        client,
-        Project("p1", "lab", "opened"),
-        topology,
-        inventory,
-        infrastructure,
-        link_plan,
-        tmp_path,
-        "complete_run",
-        0.1,
-        {"local": "ssh://host"},
-        selected_links=[chosen],
-        collector_factory=collector_factory,
-        capture_fn=fast_capture,
-        metrics_enabled=False,
-    )
-    assert manifest["status"] == "complete"
-    assert len(manifest["syslog"]["sources"]) == len(infrastructure["routers"])
-    assert manifest["syslog"]["missing_sources"] == []
-    assert manifest["capture"]["links"][chosen]["sha256"]

@@ -14,6 +14,18 @@ Do not repeat value options except tshark -e and ssh -o.
 
 
 def tasks() -> list[Task]:
+    from .purpose_expansion import purpose_expansion_tasks
+    from .standalone_expansion import standalone_expansion_tasks
+    from .standalone_expansion_2 import standalone_expansion_2_tasks
+    from .standalone_expansion_3 import standalone_expansion_3_tasks
+    from .standalone_expansion_4 import standalone_expansion_4_tasks
+    from .standalone_expansion_5 import standalone_expansion_5_tasks
+    from .standalone_expansion_6 import standalone_expansion_6_tasks
+    from .standalone_expansion_7 import standalone_expansion_7_tasks
+    from .standalone_expansion_8 import standalone_expansion_8_tasks
+    from .standalone_expansion_9 import standalone_expansion_9_tasks
+    from .standalone_expansion_10 import standalone_expansion_10_tasks
+    from .plc_expansion import plc_expansion_tasks
     from .plc_control_edit import (
         plc_control_edit_tasks,
         pump_valve_proof_tasks,
@@ -112,7 +124,7 @@ def tasks() -> list[Task]:
         ),
     ]
     process_response = _process_response_tasks()
-    return (
+    current = (
         [
             Task(
                 task_id,
@@ -143,6 +155,21 @@ def tasks() -> list[Task]:
         + _operational_context_tasks()
         + _cross_sector_context_tasks()
         + _cross_sector_standalone_tasks()
+    )
+    return (
+        current
+        + purpose_expansion_tasks(current)
+        + standalone_expansion_tasks()
+        + standalone_expansion_2_tasks()
+        + standalone_expansion_3_tasks()
+        + standalone_expansion_4_tasks()
+        + standalone_expansion_5_tasks()
+        + standalone_expansion_6_tasks()
+        + standalone_expansion_7_tasks()
+        + plc_expansion_tasks()
+        + standalone_expansion_8_tasks()
+        + standalone_expansion_9_tasks()
+        + standalone_expansion_10_tasks()
     )
 
 

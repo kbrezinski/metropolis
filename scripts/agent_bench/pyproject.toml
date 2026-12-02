@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "industrial-agent-bench"
-version = "0.45.0"
+version = "0.58.0"
 description = "Portable, statically graded industrial command-generation benchmark"
 requires-python = ">=3.12"
 dependencies = ["stirrup==0.2.1"]
@@ -23,9 +23,11 @@ include = ["src/", "tests/", "README.md", "TESTS.md", "model-config.toml", "open
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
-cache_dir = "../../.venv/.agent_bench_pytest_cache"
+addopts = ["-q", "--basetemp=../../.tmp/pytest/agent-bench-default"]
+tmp_path_retention_policy = "none"
+cache_dir = "../../.tmp/pytest/agent-bench-cache"
 
 [tool.ruff]
 target-version = "py312"
 line-length = 100
+cache-dir = "../../.tmp/ruff/agent_bench"

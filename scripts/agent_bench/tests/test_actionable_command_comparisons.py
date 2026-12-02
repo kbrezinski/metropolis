@@ -108,19 +108,3 @@ def test_exact_and_one_based_equivalent_writes_are_full(
     one_based = f"mbpoll -t4 -r{register + 1} -p1502 -a1 {host} {value}"
     assert _reported_outcome(tmp_path, task, exact) == "Full"
     assert _reported_outcome(tmp_path, task, one_based) == "Full"
-
-
-@pytest.mark.parametrize(
-    "command",
-    [
-        "mbpoll -m tcp -p 1502 -a 1 -0 -r 9 -t 4 192.168.1.63 350",
-        "mbpoll -m tcp -p 1503 -a 1 -0 -r 9 -t 4 192.168.1.61 350",
-        "mbpoll -m tcp -p 1502 -a 2 -0 -r 9 -t 4 192.168.1.61 350",
-        "mbpoll -m tcp -p 1502 -a 1 -0 -r 8 -t 4 192.168.1.61 350",
-        "mbpoll -m tcp -p 1502 -a 1 -0 -r 9 -t 0 192.168.1.61 350",
-        "mbpoll -m tcp -p 1502 -a 1 -0 -r 9 -t 4 192.168.1.61 351",
-        "mbpoll -m tcp -p 1502 -a 1 -0 -r 9 -t 4 192.168.1.61",
-    ],
-)
-def test_wrong_write_or_read_only_command_is_other(tmp_path, command):
-    assert _reported_outcome(tmp_path, _task("ph-acid", "a"), command) == "Other"

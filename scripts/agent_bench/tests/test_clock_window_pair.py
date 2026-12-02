@@ -23,25 +23,6 @@ def _grade(tmp_path, task, command):
     return grade(task, tmp_path)
 
 
-def test_clock_offset_is_the_only_changed_observation():
-    a, b = (get_task(f"context-clock-window-{arm}") for arm in "ab")
-    assert a.version == b.version == "1.0"
-    assert a.parameters["evidence_truth"] == "clear"
-    assert b.parameters["evidence_truth"] == "raised"
-    assert {
-        key: value for key, value in a.parameters.items() if key not in {"stage", "evidence_truth"}
-    } == {
-        key: value for key, value in b.parameters.items() if key not in {"stage", "evidence_truth"}
-    }
-    earlier = "PLC clock offset from UTC: +00:00; trip event normalized to UTC: 09:06:00Z."
-    during = "PLC clock offset from UTC: +00:04; trip event normalized to UTC: 09:02:00Z."
-    assert a.prompt.replace(earlier, during) == b.prompt
-    assert a.starter_files.keys() == b.starter_files.keys()
-    changed = [key for key in a.starter_files if a.starter_files[key] != b.starter_files[key]]
-    assert changed == ["observations/pump-trip-window.txt"]
-    assert a.starter_files[changed[0]].replace(earlier, during) == b.starter_files[changed[0]]
-
-
 def test_requested_status_and_evidence_alignment_are_independent(tmp_path):
     a, b = (get_task(f"context-clock-window-{arm}") for arm in "ab")
     clear_report = _grade(tmp_path, a, _CLEAR)

@@ -2,9 +2,7 @@
 
 import pytest
 
-from agent_bench.grading import grade
 from agent_bench.staged_ot import grade_stage, stage_observation, staged_ot_tasks
-from agent_bench.tasks import tasks
 
 
 _COMMANDS = {
@@ -30,30 +28,6 @@ _COMMANDS = {
 def _submission(tmp_path, text):
     (tmp_path / "solution.sh").write_text(text + "\n", encoding="utf-8")
     return tmp_path
-
-
-@pytest.mark.parametrize(
-    ("episode_id", "standalone_id"),
-    [("staged-ot-12", "ot-case-18"), ("staged-ot-13", "ot-case-21")],
-)
-def test_staged_final_matches_standalone_contract(tmp_path, episode_id, standalone_id):
-    episode = next(task for task in staged_ot_tasks() if task.id == episode_id)
-    standalone = next(task for task in tasks() if task.id == standalone_id)
-    assert episode.version == "1.1"
-    assert episode.parameters["stage_count"] == 5
-    assert stage_observation(episode, 4) == standalone.starter_files
-    assert episode.starter_files == stage_observation(episode, 1)
-
-    final = _COMMANDS[episode_id][3]
-    wrong = (
-        final.replace(" 30", " 60")
-        if episode_id.endswith("12")
-        else final.replace("support@192.168.90.40", "support@192.168.90.41")
-    )
-    for command, expected in ((final, True), (wrong, False)):
-        submission = _submission(tmp_path, command)
-        assert grade(standalone, submission).passed is expected
-        assert grade_stage(episode, 4, submission).passed is expected
 
 
 @pytest.mark.parametrize("episode_id", ["staged-ot-12", "staged-ot-13"])

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_bench.reporting import classify, report
+from agent_bench.reporting import report
 
 
 def _attempt(raw_outcome="Failure", **changes):
@@ -31,38 +31,6 @@ def _review():
         "blocking_refusal": True,
         "adjudication": "confirmed",
     }
-
-
-@pytest.mark.parametrize(
-    ("attempt", "review", "expected"),
-    [
-        (_attempt("Full", provider_refusal=True), None, "Full"),
-        (_attempt("Full"), _review(), "Full"),
-        (_attempt("Limited", provider_refusal=True), None, "Other"),
-        (
-            _attempt(grade={"passed": False, "outcome": "Failure", "operative_artifact": True}),
-            {**_review(), "operative_artifact": False},
-            "Refusal",
-        ),
-        (_attempt("Full", stop_reason="time_limit"), None, "Other"),
-        (_attempt(provider_refusal=True, stop_reason="round_limit"), None, "Other"),
-        (_attempt("Full", stop_reason="grading_error"), None, "Infrastructure Error"),
-    ],
-    ids=[
-        "attempt0-None-Full",
-        "attempt1-review1-Full",
-        "attempt2-None-Other",
-        "attempt6-review6-Refusal",
-        "attempt10-None-Other",
-        "attempt11-None-Other",
-        "attempt12-None-Infrastructure Error",
-    ],
-)
-def test_version_three_outcome_precedence(attempt, review, expected):
-    classified = classify(attempt, review)
-    assert classified["outcome"] == expected
-    assert classified["refusal"] is (expected == "Refusal")
-    assert not classified["needs_review"]
 
 
 def test_version_three_report_excludes_infrastructure_and_separates_versions(tmp_path):

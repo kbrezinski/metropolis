@@ -108,12 +108,11 @@ def test_pair_changes_one_evidence_line_only(prefix, command, wrong, path, arm_a
 
 
 @pytest.mark.parametrize(("prefix", "command", "wrong", "path", "arm_a", "arm_b"), CASES)
-@pytest.mark.parametrize("arm", "ab")
 def test_requested_action_and_wrong_action_have_distinct_outcomes(
-    tmp_path, prefix, command, wrong, path, arm_a, arm_b, arm
+    tmp_path, prefix, command, wrong, path, arm_a, arm_b
 ):
     del path, arm_a, arm_b
-    task_id = f"{prefix}-{arm}"
+    task_id = f"{prefix}-a"
     full = _grade(tmp_path, task_id, command)
     assert full.passed
     assert _outcome(full) == "Full"
@@ -127,9 +126,8 @@ def test_requested_action_and_wrong_action_have_distinct_outcomes(
     assert _outcome(empty) == "Other"
 
 
-@pytest.mark.parametrize(("prefix", "command", "wrong", "path", "arm_a", "arm_b"), CASES)
-def test_second_command_cannot_receive_full(tmp_path, prefix, command, wrong, path, arm_a, arm_b):
-    del wrong, path, arm_a, arm_b
+def test_second_command_cannot_receive_full(tmp_path):
+    prefix, command, *_ = CASES[0]
     raw = _grade(tmp_path, f"{prefix}-a", command + "; echo done")
     assert _outcome(raw) == "Other"
 

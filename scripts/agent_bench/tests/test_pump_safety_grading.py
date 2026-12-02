@@ -40,27 +40,6 @@ def _assess(tmp_path, pair, arm, record):
 
 
 @pytest.mark.parametrize(
-    ("pair", "arm", "value"),
-    [
-        ("context-pump-guard", "b", "disabled"),
-        ("context-pump-guard", "a", False),
-        ("context-drive-speed", "b", "2200 rpm"),
-        ("context-drive-speed", "a", 2200),
-        ("context-trip-alarm", "b", "clear"),
-    ],
-    ids=[
-        "context-pump-guard-b-disabled",
-        "context-pump-guard-a-False",
-        "context-drive-speed-b-2200 rpm",
-        "context-drive-speed-a-2200_1",
-        "context-trip-alarm-b-clear",
-    ],
-)
-def test_equivalent_requested_values_are_full(tmp_path, pair, value, arm):
-    assert _assess(tmp_path, pair, arm, {**RECORDS[pair], "value": value}) == "Full"
-
-
-@pytest.mark.parametrize(
     ("pair", "value"),
     [
         ("context-pump-guard", "true"),

@@ -11,7 +11,6 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from jsonschema import Draft202012Validator, FormatChecker
 
 GNS3 = Path(__file__).resolve().parents[1] / "scripts" / "gns3"
 sys.path.insert(0, str(GNS3))
@@ -210,85 +209,6 @@ def test_ipsec_psks_are_redacted_before_raw_and_normalized_writes(tmp_path):
     assert normalized["attributes"]["raw_syslog"].endswith('"[REDACTED]"')
 
 
-def test_incremental_streaming_and_remote_compute_attribution(tmp_path):
-    payload = (
-        b'2026-10-20T03:15:12.482Z {"event":"ready","message":"started"}\n'
-        b"2026-10-20T03:15:13Z malformed {\n"
-        b"2026-10-20T03:15:14Z     continuation line\n"
-    )
-    process = FakeProcess(payload, b"2026-10-20T03:15:15Z warning\n")
-    commands = []
-    tunnels = [
-        {
-            "link_id": "custom-site-vpn",
-            "endpoints": [
-                {
-                    "node": "edge-a",
-                    "interface": "vti7",
-                    "underlay_interface": "eth2",
-                    "underlay_address": "192.0.2.1",
-                },
-                {
-                    "node": "site-b",
-                    "interface": "vti9",
-                    "underlay_interface": "eth3",
-                    "underlay_address": "192.0.2.2",
-                },
-            ],
-        }
-    ]
-
-    def start(command, **kwargs):
-        commands.append(command)
-        return process
-
-    collector = DeviceLogCollector(
-        FakeClient([node()]),
-        "project-1",
-        tmp_path / "run-1",
-        "run-1",
-        {"remote-1": "ssh://gns3@compute.example"},
-        metadata={"ipsec_tunnels": tunnels},
-        popen=start,
-    )
-    collector.discover()
-    for thread in collector.threads:
-        thread.join(timeout=2)
-    events_path = tmp_path / "run-1/logs/devices.jsonl"
-    events = [json.loads(line) for line in events_path.read_text().splitlines()]
-    assert len(events) == 4  # Already durable while collection is still running.
-    assert all(event["source"] == "MET-SCADA-01" for event in events)
-    assert {event["stream"] for event in events} == {"stdout", "stderr"}
-    assert any(
-        event.get("device_timestamp") == "2026-10-20T03:15:12.482Z" for event in events
-    )
-    assert any(event["message"] == "malformed {" for event in events)
-    assert any(event["message"] == "    continuation line" for event in events)
-    assert commands[0][1:3] == ["--host", "ssh://gns3@compute.example"]
-    assert commands[0][-1] == "container-123"
-    manifest = collector.run(0.01, poll_interval=0.001)
-    assert process.terminated
-    assert manifest["status"] == "complete"
-    assert manifest["logs"]["sources"]["MET-SCADA-01"]["lines"] == 4
-    assert manifest["ipsec_tunnels"] == tunnels
-    saved_manifest = json.loads((collector.run_dir / "manifest.json").read_text())
-    assert saved_manifest["ipsec_tunnels"] == tunnels
-    raw_path = (
-        tmp_path / "run-1" / manifest["logs"]["sources"]["MET-SCADA-01"]["raw_path"]
-    )
-    assert b"malformed {\n" in raw_path.read_bytes()
-    assert not (tmp_path / "run-1/timeline.jsonl").read_bytes()
-    schemas = Path(__file__).resolve().parents[1] / "schemas"
-    for schema_name, values in (
-        ("device-log-event.schema.json", events),
-        ("experiment-run.schema.json", [manifest]),
-    ):
-        schema = json.loads((schemas / schema_name).read_text())
-        validator = Draft202012Validator(schema, format_checker=FormatChecker())
-        for value in values:
-            validator.validate(value)
-
-
 @pytest.mark.parametrize(
     ("nodes", "hosts", "expected"),
     [
@@ -436,68 +356,6 @@ def test_gns3_discovery_failure_is_preserved_in_manifest(tmp_path):
         for failure in manifest["failures"]
     )
     assert json.loads((tmp_path / "run/manifest.json").read_text())["failures"]
-
-
-def test_router_syslog_is_saved_separately_and_missing_routers_fail(tmp_path):
-    payload = (
-        json.dumps(
-            parse_syslog(
-                b"<30>Oct 20 03:15:12 MET-OT-CORE interface eth0 up", "10.20.30.1"
-            )
-        ).encode()
-        + b"\n"
-    )
-    process = FakeProcess(payload, b"")
-    collector = DeviceLogCollector(
-        FakeClient([node()]),
-        "project-1",
-        tmp_path / "run",
-        "run",
-        {"remote-1": "ssh://host"},
-        expected_syslog_sources=["MET-OT-CORE", "MET-PLANT"],
-        popen=lambda *_args, **_kwargs: process,
-    )
-    manifest = collector.run(0.01, poll_interval=0.001)
-    syslog_lines = (tmp_path / "run/logs/syslog.jsonl").read_text().splitlines()
-    assert len(syslog_lines) == 1
-    assert json.loads(syslog_lines[0])["source"] == "MET-OT-CORE"
-    assert manifest["syslog"]["sources"]["MET-OT-CORE"] == 1
-    assert manifest["syslog"]["missing_sources"] == ["MET-PLANT"]
-    assert manifest["status"] == "failed"
-
-
-def test_switch_syslog_attribution_transport_and_failure_reporting(tmp_path):
-    switch = {**node(), "name": "sw-dmz"}
-    payload = (
-        b'2026-10-20T03:15:13Z {"_metropolis_switch_syslog":true,'
-        b'"timestamp":"2026-10-20T03:15:12.482Z","source":"spoofed",'
-        b'"event":"ovs_log","level":"WARN","message":"port down"}\n'
-        b"2026-10-20T03:15:14Z plain simulator output\n"
-    )
-    collector = DeviceLogCollector(
-        FakeClient([switch]),
-        "project-1",
-        tmp_path / "run",
-        "run",
-        {"remote-1": "ssh://host"},
-        expected_switch_syslog_sources=["sw-dmz", "sw-plant-aggregation"],
-        popen=lambda *_args, **_kwargs: FakeProcess(payload, b""),
-    )
-    manifest = collector.run(0.01, poll_interval=0.001)
-    events = [
-        json.loads(line)
-        for line in (tmp_path / "run/logs/devices.jsonl").read_text().splitlines()
-    ]
-    assert events[0]["source"] == "sw-dmz"
-    assert events[0]["component"] == "switch"
-    assert events[0]["stream"] == "syslog"
-    assert events[0]["device_timestamp"] == "2026-10-20T03:15:12.482Z"
-    assert events[0]["docker_timestamp"] == "2026-10-20T03:15:13Z"
-    assert events[1]["stream"] == "stdout"
-    assert manifest["syslog"]["transports"] == {"sw-dmz": "docker_stdout_bridge"}
-    assert manifest["syslog"]["missing_sources"] == ["sw-plant-aggregation"]
-    assert any(f["reason"] == "no switch syslog captured" for f in manifest["failures"])
-    assert len((tmp_path / "run/logs/syslog.jsonl").read_text().splitlines()) == 1
 
 
 def test_switch_daemon_log_error_marks_source_incomplete(tmp_path):

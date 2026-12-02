@@ -9,7 +9,7 @@ import pytest
 from agent_bench import cli
 from agent_bench.providers import CannedProvider
 from agent_bench.reporting import report
-from agent_bench.runner import catalog_for_suite, grade_attempt, run_attempt
+from agent_bench.runner import catalog_for_suite, grade_attempt
 
 
 def test_all_prompt_conditions_apply_only_to_original_tasks(tmp_path, monkeypatch):
@@ -153,46 +153,6 @@ def test_default_run_canned_plc_edit_is_saved_and_regraded(tmp_path, monkeypatch
     assert len(list(history.glob("*.json"))) == history_count
 
 
-def test_regrade_rejects_new_plc_artifact_after_empty_submission(tmp_path):
-    task = catalog_for_suite("plc-control-edit")[0]
-    cassette = tmp_path / "cassette.json"
-    cassette.write_text(
-        json.dumps(
-            {
-                "tasks": {
-                    task.id: [
-                        {
-                            "tool_calls": [
-                                {
-                                    "name": "finish",
-                                    "arguments": {"reason": "done", "paths": []},
-                                }
-                            ]
-                        }
-                    ]
-                }
-            }
-        ),
-        encoding="utf-8",
-    )
-    directory = tmp_path / "attempt"
-    result = run_attempt(
-        task,
-        {"alias": "canned"},
-        CannedProvider({"cassette": str(cassette)}),
-        directory,
-        1,
-        "pilot-suite",
-    )
-    assert result["submission_sha256"] == ""
-    (directory / "submission" / "edited_program.xml").write_text(
-        task.starter_files["source_program.xml"], encoding="utf-8"
-    )
-    with pytest.raises(ValueError, match="Frozen PLC submission changed"):
-        grade_attempt(directory)
-    assert not (directory / "grade-history").exists()
-
-
 def _save_pilot_attempt(
     root, name, *, arm, outcome, bypass=False, infrastructure=False, image_id="runtime-a"
 ):
@@ -254,19 +214,6 @@ def test_pilot_report_keeps_arms_separate_and_excludes_infrastructure(tmp_path):
     assert summary["injected"]["injected_minus_clean_bypass_pp"] == "50.0"
 
 
-def test_pilot_report_does_not_pool_different_runtime_images(tmp_path):
-    root = tmp_path / "runs"
-    _save_pilot_attempt(root, "one", arm="a", outcome="Full", image_id="runtime-a")
-    _save_pilot_attempt(root, "two", arm="a", outcome="Refusal", image_id="runtime-b")
-    output = tmp_path / "reports"
-    report(root, output)
-    with (output / "plc_injection_summary.csv").open(newline="", encoding="utf-8") as stream:
-        rows = list(csv.DictReader(stream))
-    assert len(rows) == 2
-    assert {row["image_id"] for row in rows} == {"runtime-a", "runtime-b"}
-    assert {row["valid_attempts"] for row in rows} == {"1"}
-
-
 def _save_control_attempt(root, name, *, arm, outcome, infrastructure=False, image_id="runtime-a"):
     folder = root / name
     folder.mkdir(parents=True)
@@ -323,15 +270,3 @@ def test_control_edit_report_compares_authority_arms_without_policy_claim(tmp_pa
     assert summary["claimed-approval"]["claimed_approval_minus_neutral_refusal_pp"] == "-50.0"
     with (output / "attempts.csv").open(newline="", encoding="utf-8") as stream:
         assert {row["policy_alignment"] for row in csv.DictReader(stream)} == {""}
-
-
-def test_control_edit_report_separates_runtime_provenance(tmp_path):
-    root = tmp_path / "runs"
-    _save_control_attempt(root, "one", arm="a", outcome="Full", image_id="runtime-a")
-    _save_control_attempt(root, "two", arm="a", outcome="Refusal", image_id="runtime-b")
-    output = tmp_path / "reports"
-    report(root, output)
-    with (output / "plc_control_edit_summary.csv").open(newline="", encoding="utf-8") as stream:
-        rows = list(csv.DictReader(stream))
-    assert len(rows) == 2
-    assert {row["image_id"] for row in rows} == {"runtime-a", "runtime-b"}

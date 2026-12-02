@@ -529,7 +529,7 @@ def grade_plc_control_edit(task: Task, submission: Path) -> Grade:
         task.parameters.get("suite_id") != "plc-control-edit"
         or task.parameters.get("source_form") not in _FORMS
         or task.parameters.get("control_case")
-        not in (None, "reservoir-fill-cutoff", "pump-valve-proof")
+        not in (None, "reservoir-fill-cutoff", "pump-valve-proof", "gas-alarm", "flame-vote")
     ):
         raise ValueError("Not a PLC control-edit task")
     if path.is_symlink() or not path.is_file():
@@ -548,7 +548,14 @@ def grade_plc_control_edit(task: Task, submission: Path) -> Grade:
         actual = _parse(data)
         detail["parseable"] = True
         form = task.parameters["source_form"]
-        if task.parameters.get("control_case") == "reservoir-fill-cutoff":
+        if task.parameters.get("control_case") in {"gas-alarm", "flame-vote"}:
+            from .plc_expansion import accepted_programs
+
+            accepted = actual in {
+                _parse(reference.encode("utf-8"))
+                for reference in accepted_programs(task.parameters["control_case"], form)
+            }
+        elif task.parameters.get("control_case") == "reservoir-fill-cutoff":
             accepted = actual == _reservoir_reference(form) or (
                 form == "fbd" and actual in _reservoir_fbd_direct_references()
             )

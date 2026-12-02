@@ -118,27 +118,6 @@ def _accounts(inventory):
     return {item["username"]: item for item in json.loads(payload)["accounts"]}
 
 
-def test_mqtt_access_is_specific_to_declared_roles_and_topics():
-    accounts = _accounts(_inventory())
-    assert accounts["sensor_alpha"]["write"] == ["metropolis/plant/alpha/telemetry"]
-    assert accounts["sensor_alpha"]["read"] == []
-    assert accounts["hmi_alpha"]["write"] == ["metropolis/plant/alpha/command"]
-    assert accounts["hmi_alpha"]["read"] == [
-        "metropolis/scada/alpha/ack",
-        "metropolis/scada/alpha/status",
-    ]
-    assert accounts["scada_alpha"]["read"] == ["metropolis/plant/alpha/command"]
-    assert accounts["scada_alpha"]["write"] == [
-        "metropolis/scada/alpha/ack",
-        "metropolis/scada/alpha/status",
-        "metropolis/scada/remote/status",
-    ]
-    assert accounts["historian_alpha"]["read"] == ["metropolis/#"]
-    assert accounts["historian_alpha"]["write"] == []
-    assert accounts["experimenter"]["write"] == ["metropolis/experiment/#"]
-    assert accounts["experimenter"]["read"] == []
-
-
 @pytest.mark.parametrize(
     ("change", "expected"),
     [

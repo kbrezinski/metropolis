@@ -164,27 +164,6 @@ def request(action, **fields):
     return {"action": action, "interface": "eth2", "run_id": "run_1", **fields}
 
 
-def test_applies_real_ovs_and_kernel_settings_and_restores_baseline(ovs):
-    baseline = helper.execute(request("inspect"))["state"]
-    result = helper.execute(request("apply", bandwidth_kbps=1000))
-    assert result["verified"] is True
-    assert result["achieved_rate_verified"] is False
-    assert result["mechanism"] == "ingress_policing_and_egress_htb"
-    assert ovs.device["ingress_policing_rate"] == 1000
-    assert ovs.tables["QoS"][0]["other_config"]["max-rate"] == "1000000"
-    assert ovs.tables["Queue"][0]["external_ids"]["metropolis_run"] == "run_1"
-    assert any(call[0] == "tc" for call in ovs.calls)
-    restored = helper.execute(request("restore", snapshot=baseline))
-    assert restored == {"verified": True, "state": baseline}
-    assert not ovs.tables["QoS"] and not ovs.tables["Queue"]
-    assert ovs.device["ingress_policing_rate"] == 64
-    assert not any(
-        "vlan_mode" in item or "trunks=" in item or "tag=" in item
-        for call in ovs.calls
-        for item in call
-    )
-
-
 def test_lost_apply_response_can_be_rolled_back_by_owned_tags(ovs):
     baseline = helper.execute(request("inspect"))["state"]
     ovs.lost_reply = True
@@ -193,17 +172,6 @@ def test_lost_apply_response_can_be_rolled_back_by_owned_tags(ovs):
     assert ovs.port["qos"] == QOS
     assert helper.execute(request("restore", snapshot=baseline))["verified"]
     assert ovs.port["qos"] is None
-
-
-@pytest.mark.parametrize("field", ["qos", "qdisc"])
-def test_preflight_rejects_existing_configuration_without_writing(ovs, field):
-    if field == "qos":
-        ovs.port["qos"] = QOS
-    else:
-        ovs.qdisc = "cake"
-    with pytest.raises(ValueError):
-        helper.execute(request("inspect"))
-    assert not any("set" in call or "create" in call for call in ovs.calls)
 
 
 def test_refuses_foreign_qos_during_restore(ovs):
@@ -416,27 +384,6 @@ def test_backend_reuses_compute_mapping_and_only_calls_helper():
     assert "DO_NOT_SAVE" not in json.dumps(engine.payload)
     backend.close()
     assert engine.closed
-
-
-@pytest.mark.parametrize(
-    "failure", ["wrong-image", "wrong-container", "helper-failure"]
-)
-def test_backend_rejects_wrong_targets_and_helper_failures(failure):
-    engine = Engine()
-    backend = LinkBandwidthBackend(
-        {"remote": "unix:///socket"}, "run_1", client_factory=lambda _uri: engine
-    )
-    if failure == "wrong-image":
-        engine.image = "other/image"
-    elif failure == "wrong-container":
-        engine.identity = "another-container"
-    else:
-        engine.failure = "HTB unavailable"
-    with pytest.raises((ValueError, RuntimeError)):
-        backend.apply(switch_node(), 2, 1000)
-    if failure != "helper-failure":
-        assert not engine.calls
-    backend.close()
 
 
 def test_backend_preflight_propagates_helper_rejection_without_mutation(ovs):

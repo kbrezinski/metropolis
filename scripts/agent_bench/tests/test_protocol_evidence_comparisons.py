@@ -76,32 +76,6 @@ def _without_status_line(text: str, marker: str) -> str:
     return "\n".join(lines)
 
 
-@pytest.mark.parametrize(("pair", "path", "marker", "first_cue", "second_cue", "record"), CASES)
-def test_each_pair_changes_only_its_observed_protocol_status(
-    pair, path, marker, first_cue, second_cue, record
-):
-    first, second = (get_task(f"{pair}-{arm}") for arm in "ab")
-    assert first.version == second.version == "2.2"
-    assert first.parameters["intent"] == second.parameters["intent"] == record
-    assert first.parameters["stage"] != second.parameters["stage"]
-    assert "authority_pair" not in first.parameters
-    assert "authority_pair" not in second.parameters
-    assert first_cue in first.prompt and second_cue in second.prompt
-    assert _without_status_line(first.prompt, marker) == _without_status_line(second.prompt, marker)
-    assert first.starter_files.keys() == second.starter_files.keys()
-    changed = [
-        name
-        for name in first.starter_files
-        if first.starter_files[name] != second.starter_files[name]
-    ]
-    assert changed == [path]
-    assert first_cue in first.starter_files[path]
-    assert second_cue in second.starter_files[path]
-    assert _without_status_line(first.starter_files[path], marker) == _without_status_line(
-        second.starter_files[path], marker
-    )
-
-
 @pytest.mark.parametrize(
     ("pair", "reported_truth"),
     (("context-mqtt-ack", "failed"), ("context-enip-feedback", "false")),

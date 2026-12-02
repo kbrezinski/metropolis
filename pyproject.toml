@@ -20,12 +20,15 @@ dependencies = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["--import-mode=importlib", "-q", "--basetemp=.venv/.pytest_tmp"]
+addopts = ["--import-mode=importlib", "-q", "--basetemp=.tmp/pytest/root-default"]
 tmp_path_retention_policy = "none"
-cache_dir = ".venv/.pytest_cache"
+cache_dir = ".tmp/pytest/root-cache"
 markers = [
     "slow: integration checks that build and install the wheel",
 ]
+
+[tool.ruff]
+cache-dir = ".tmp/ruff"
 
 [tool.codespell]
 # "ot" is the operational-technology domain term; "checkin" is the control-frame

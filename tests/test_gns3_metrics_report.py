@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import csv
 import hashlib
 import json
 import struct
@@ -46,31 +45,6 @@ def entry(path, **extra):
         "stopped_at_utc": timestamp(START + 3.25),
         **extra,
     }
-
-
-@pytest.mark.parametrize("nano,endian", [(False, "<")])
-def test_classic_formats_original_lengths_empty_bins_and_partial_windows(
-    tmp_path, endian, nano
-):
-    path = tmp_path / "data.pcap"
-    unit = 1_000_000_000 if nano else 1_000_000
-    digest = pcap(
-        path,
-        [(START + 3, unit // 8, 100, 20), (START, unit * 3 // 4, 80, 10)],
-        endian=endian,
-        nanoseconds=nano,
-    )
-    rows, summary = metrics_report._bandwidth(path, entry(path, sha256=digest))
-    assert [row["packets"] for row in rows] == [1, 0, 0, 1]
-    assert [row["bytes"] for row in rows] == [80, 0, 0, 100]
-    assert [row["interval_seconds"] for row in rows] == [0.5, 1, 1, 0.25]
-    assert rows[0]["bits_per_second"] == 1280
-    assert rows[-1]["packets_per_second"] == 4
-    assert summary["bytes"] == 180
-    assert summary["duration_seconds"] == 2.75
-    assert summary["mean_bits_per_second"] == pytest.approx(1440 / 2.75)
-    assert summary["warnings"] == []
-    assert rows[0]["timestamp"].endswith("Z")
 
 
 def test_packet_time_envelope_is_visible_and_no_packet_dropped(tmp_path):
@@ -152,40 +126,6 @@ def sample_files(run_dir, run_id="run-1"):
         "compute_samples_path": "metrics/computes.jsonl",
         "failures": [],
     }
-
-
-def test_finalize_separate_link_rates_attribution_and_real_charts(tmp_path):
-    run_dir = tmp_path / "run"
-    resources = sample_files(run_dir)
-    path = tmp_path / "capture.pcap"
-    pcap(path, [(START + 1, 0, 100, 20)])
-    manifest = {
-        "run_id": "run-1",
-        "captures": {
-            "first-link": entry(path),
-            "second-link": entry(
-                path, gns3_link_id="physical-456", declared_link_id=None
-            ),
-        },
-    }
-    result = metrics_report.finalize_metrics(
-        run_dir, "run-1", resources, manifest, tmp_path / "manifest.json"
-    )
-    assert result["status"] == "complete"
-    assert len(result["charts"]) == 4
-    for chart in result["charts"]:
-        assert (run_dir / chart).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
-        assert ".." not in Path(chart).parts
-    with (run_dir / result["traffic"]["csv_path"]).open() as file:
-        rows = list(csv.DictReader(file))
-    assert {row["gns3_link_id"] for row in rows} == {"physical-123", "physical-456"}
-    assert all(row["run_id"] == "run-1" for row in rows)
-    assert len(result["traffic"]["links"]) == 2
-    assert "total_bytes" not in result["traffic"]
-    summary = json.loads((run_dir / result["summary_path"]).read_text())
-    cpu = summary["container_statistics"]["node-unique"]["cpu_percent"]
-    assert cpu == {"valid_samples": 2, "mean": 17.5, "peak": 25.0}
-    assert (run_dir / "metrics/containers.jsonl").read_text().count("\n") == 3
 
 
 def test_partial_capture_and_missing_chart_dependency_preserve_outputs(

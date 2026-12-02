@@ -34,10 +34,10 @@ jobs:
         run: uv sync --locked --group dev
 
       - name: Lint with Ruff
-        run: uv run ruff check .
+        run: uv run python scripts/run_checks.py ruff-check
 
       - name: Check formatting with Ruff
-        run: uv run ruff format --check .
+        run: uv run python scripts/run_checks.py ruff-format
 
       - name: Validate bundled topology
         run: uv run python scripts/validate_metropolis_topology.py
@@ -54,7 +54,7 @@ jobs:
       - name: Run tests
         run: |
           uv pip install -r scripts/attacks/requirements.txt
-          uv run --no-sync pytest -q
+          uv run --no-sync python scripts/run_checks.py pytest
 
       - name: Build package artifacts
         run: uv build

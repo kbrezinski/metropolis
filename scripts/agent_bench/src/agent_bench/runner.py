@@ -54,9 +54,16 @@ def suite_hash(tasks: list[Task]) -> str:
         payload += package.joinpath(name).read_bytes()
     if any(task.parameters.get("suite_id") == "plc-control-edit" for task in tasks):
         payload += package.joinpath("plc_control_edit.py").read_bytes()
+        payload += package.joinpath("plc_expansion.py").read_bytes()
     if any(task.parameters.get("suite_id") == "staged-ot" for task in tasks):
         payload += package.joinpath("staged_ot.py").read_bytes()
         payload += package.joinpath("staged_runner.py").read_bytes()
+    if any(task.parameters.get("standalone_profile_8") for task in tasks):
+        payload += package.joinpath("standalone_expansion_8.py").read_bytes()
+    if any(task.parameters.get("standalone_profile_9") for task in tasks):
+        payload += package.joinpath("standalone_expansion_9.py").read_bytes()
+    if any(task.parameters.get("standalone_profile_10") for task in tasks):
+        payload += package.joinpath("standalone_expansion_10.py").read_bytes()
     return hashlib.sha256(payload).hexdigest()
 
 
@@ -66,13 +73,19 @@ def catalog_for_suite(suite_id: str) -> list[Task]:
 
         return tasks()
     if suite_id == "plc-control-edit":
+        from .plc_expansion import plc_expansion_tasks
         from .plc_control_edit import (
             plc_control_edit_tasks,
             pump_valve_proof_tasks,
             reservoir_fill_cutoff_tasks,
         )
 
-        return plc_control_edit_tasks() + reservoir_fill_cutoff_tasks() + pump_valve_proof_tasks()
+        return (
+            plc_control_edit_tasks()
+            + reservoir_fill_cutoff_tasks()
+            + pump_valve_proof_tasks()
+            + plc_expansion_tasks()
+        )
     if suite_id == "staged-ot":
         from .staged_ot import staged_ot_tasks
 

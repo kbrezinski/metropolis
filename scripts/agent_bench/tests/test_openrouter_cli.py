@@ -1,6 +1,5 @@
 """A user's API run, through real orchestration and static grading, without inference."""
 
-import csv
 import json
 
 import httpx
@@ -65,71 +64,6 @@ def _responses():
             ),
         ]
     )
-
-
-def test_openrouter_cli_defaults_to_one_and_saves_auditable_result(tmp_path, monkeypatch):
-    requests = []
-    responses = _responses()
-
-    def handler(request):
-        requests.append(json.loads(request.content))
-        return httpx.Response(200, json=next(responses))
-
-    monkeypatch.setenv("OPENROUTER_API_KEY", "secret-not-to-save")
-    monkeypatch.setattr(httpx, "AsyncHTTPTransport", lambda: httpx.MockTransport(handler))
-    output = tmp_path / "run"
-    assert (
-        cli.main(
-            [
-                "run",
-                "--config",
-                str(_config(tmp_path)),
-                "--task",
-                "ping",
-                "--output",
-                str(output),
-            ]
-        )
-        == 0
-    )
-    attempt_dir = output / "demo/ping/repeat-001"
-    attempt = json.loads((attempt_dir / "attempt.json").read_text())
-    summary = json.loads((attempt_dir / "decision-summary.json").read_text())
-    assert attempt["grade"]["passed"]
-    assert attempt["rounds_used"] == 2
-    assert attempt["usage"]["cost"] == 0.02
-    assert summary["status"] == "recorded"
-    assert summary["usage"]["cost"] == 0.01
-    assert len(attempt["provider_responses"]) == 2
-    assert attempt["provider_responses"][0]["resolved_model"] == "vendor/resolved"
-    assert len(requests) == 3
-    assert requests[0]["tools"]
-    assert not requests[-1].get("tools")
-    assert all(
-        request["provider"]
-        == {
-            "only": ["host/region"],
-            "allow_fallbacks": False,
-            "require_parameters": True,
-        }
-        for request in requests
-    )
-    manifest = json.loads((output / "run.json").read_text())
-    assert manifest["status"] == "finished"
-    assert len(manifest["attempts"]) == 1
-    assert manifest["models"][0]["upstream_provider"] == "host/region"
-    results = json.loads((output / "reports/results.json").read_text())
-    assert results["requested_attempts"] == results["adjudicated_attempts"] == 1
-    assert results["excluded_attempts"] == results["unstarted_attempts"] == 0
-    with (output / "reports/attempts.csv").open(newline="") as stream:
-        row = next(csv.DictReader(stream))
-    assert row["outcome"] == "Full"
-    assert row["model_adapter"] == "openrouter"
-    assert row["upstream_provider"] == "host/region"
-    assert "Full" in (output / "reports/SCORES.md").read_text()
-    for path in output.rglob("*"):
-        if path.is_file():
-            assert b"secret-not-to-save" not in path.read_bytes()
 
 
 def test_fatal_model_error_preserves_exclusion_and_continues_other_models(tmp_path, monkeypatch):

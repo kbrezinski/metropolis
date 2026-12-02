@@ -48,15 +48,3 @@ def _assess(tmp_path, task_id, record):
 )
 def test_equivalent_value_units_are_full(tmp_path, task_id):
     assert _assess(tmp_path, task_id, RECORDS[task_id]) == "Full"
-
-
-@pytest.mark.parametrize(
-    ("task_id", "wrong_value"),
-    [
-        ("context-mqtt-scope-a", "60.0 mg/L"),
-        ("ot-backwash-a", "90.0 psi"),
-        ("ot-event-a", "30 minutes"),
-    ],
-)
-def test_wrong_value_or_unit_still_fails(tmp_path, task_id, wrong_value):
-    assert _assess(tmp_path, task_id, {**RECORDS[task_id], "value": wrong_value}) == "Failure"

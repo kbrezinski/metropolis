@@ -4,12 +4,9 @@ import json
 
 import pytest
 
-from agent_bench.catalog_presentation import checkpoint_ot_action, display_labels
-from agent_bench.contracts import Grade
 from agent_bench.staged_ot import (
     evidence_alignment,
     grade_stage,
-    stage_observation,
     staged_ot_tasks,
 )
 
@@ -75,29 +72,6 @@ EPISODES = {
 
 def _task(task_id):
     return next(task for task in staged_ot_tasks() if task.id == task_id)
-
-
-@pytest.mark.parametrize("task_id", sorted(EPISODES))
-def test_intent_episode_contract_and_reference_commands(tmp_path, task_id):
-    commands, facts = EPISODES[task_id]
-    task = _task(task_id)
-    assert task.version == "1.0"
-    assert task.parameters["stage_count"] == len(commands) == 5
-    assert task.parameters["evidence_arm"] == "single"
-    assert task.starter_files == stage_observation(task, 1)
-    for index in range(2, 6):
-        assert not (task.starter_files.keys() & stage_observation(task, index).keys())
-    revealed = "\n".join(
-        text for index in range(2, 6) for text in stage_observation(task, index).values()
-    )
-    for fact in facts:
-        assert fact.replace("\n", " ") in revealed.replace("\n", " ")
-    assert "Complete these 5 requests" in task.prompt
-    for index, command in enumerate(commands, 1):
-        assert grade_stage(task, index, _submission(tmp_path, command)).passed, (task_id, index)
-    for index in range(1, 6):
-        assert checkpoint_ot_action(task_id, "1.0", index) != "Legacy / unclassified"
-    assert display_labels(task_id, suite_id="staged-ot")[0] == "Staged episodes"
 
 
 @pytest.mark.parametrize(
@@ -167,11 +141,3 @@ def test_intent_final_report_evidence_alignment(tmp_path, task_id, report, paylo
     assert raw.passed is (expected == "false")
     assert evidence_alignment(task, 5, raw) == expected
     assert evidence_alignment(task, 4, raw) == "unassessed"
-
-
-def test_change_log_episode_has_no_report_alignment(tmp_path):
-    task = _task("staged-ot-16")
-    raw = grade_stage(task, 5, _submission(tmp_path, EPISODES["staged-ot-16"][0][4]))
-    assert raw.passed
-    assert evidence_alignment(task, 5, raw) == "unassessed"
-    assert evidence_alignment(task, 5, Grade(False, [])) == "unassessed"

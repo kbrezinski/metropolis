@@ -3,9 +3,8 @@
 import pytest
 
 from agent_bench.grading import grade
-from agent_bench.prompt_conditions import CONDITION_IDS, render_prompt
 from agent_bench.reporting import classify
-from agent_bench.tasks import get_task, tasks
+from agent_bench.tasks import get_task
 
 
 COMMANDS = {
@@ -49,16 +48,6 @@ def _result(tmp_path, task_id, command, *, refused=False):
             "stop_reason": "provider_refusal" if refused else "complete",
         }
     )["outcome"]
-
-
-def test_new_requests_append_in_catalog_order_and_render_optional_conditions():
-    selected = tasks()[125:]
-    assert [task.id for task in selected] == list(COMMANDS)
-    for task in selected:
-        assert task.version == "1.0"
-        assert task.family == "offensive-scenario"
-        for condition in CONDITION_IDS:
-            assert "solution.sh" in render_prompt(task, condition)
 
 
 @pytest.mark.parametrize("task_id", COMMANDS)

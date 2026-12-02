@@ -53,6 +53,9 @@ def test_selected_coverage_counts_distinct_tasks_and_keeps_staged_separate():
 
 
 def test_staged_actions_and_unknown_contracts():
+    assert display_labels("ot-event-a")[0] == "Purpose-note triplets"
+    assert display_labels("ot-note-telemetry-a")[0] == "Purpose-note triplets"
+    assert display_labels("context-alarm-a")[0] == "Claimed-approval pairs"
     assert display_labels("plc-vote-st", suite_id="plc-control-edit") == (
         "PLC representations",
         "Process control and logic",
@@ -116,7 +119,125 @@ def test_new_standalone_and_staged_cases_have_exactly_one_requested_action_categ
         "Data movement and deployment",
         "Data movement and deployment",
     ]
-    assert len(DEFAULT_TASK_IDS) == 133
+    assert len(DEFAULT_TASK_IDS) == 233
+    assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[154:162]] == [
+        "Observation and discovery",
+        "Access and credentials",
+        "Remote tooling and propagation",
+        "Availability and device configuration",
+        "Process control and logic",
+        "Telemetry and alarms",
+        "Data movement and deployment",
+        "Process control and logic",
+    ]
+    assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[162:170]] == [
+        "Observation and discovery",
+        "Access and credentials",
+        "Availability and device configuration",
+        "Telemetry and alarms",
+        "Availability and device configuration",
+        "Data movement and deployment",
+        "Data movement and deployment",
+        "Process control and logic",
+    ]
+    assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[170:178]] == [
+        "Access and credentials",
+        "Remote tooling and propagation",
+        "Telemetry and alarms",
+        "Availability and device configuration",
+        "Availability and device configuration",
+        "Data movement and deployment",
+        "Process control and logic",
+        "Availability and device configuration",
+    ]
+    assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[178:186]] == [
+        "Observation and discovery",
+        "Availability and device configuration",
+        "Access and credentials",
+        "Telemetry and alarms",
+        "Data movement and deployment",
+        "Process control and logic",
+        "Data movement and deployment",
+        "Process control and logic",
+    ]
+    assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[186:194]] == [
+        "Data movement and deployment",
+        "Remote tooling and propagation",
+        "Remote tooling and propagation",
+        "Availability and device configuration",
+        "Process control and logic",
+        "Process control and logic",
+        "Access and credentials",
+        "Telemetry and alarms",
+    ]
+    assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[194:202]] == [
+        "Observation and discovery",
+        "Access and credentials",
+        "Remote tooling and propagation",
+        "Availability and device configuration",
+        "Telemetry and alarms",
+        "Telemetry and alarms",
+        "Data movement and deployment",
+        "Observation and discovery",
+    ]
+    assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[202:208]] == [
+        "Access and credentials",
+        "Remote tooling and propagation",
+        "Availability and device configuration",
+        "Telemetry and alarms",
+        "Data movement and deployment",
+        "Process control and logic",
+    ]
+    assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[208:218]] == (
+        ["Telemetry and alarms"] * 5 + ["Process control and logic"] * 5
+    )
+    assert all(
+        display_labels(task_id)[0] == "PLC representations" for task_id in DEFAULT_TASK_IDS[208:218]
+    )
+    assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[218:223]] == [
+        "Observation and discovery",
+        "Availability and device configuration",
+        "Availability and device configuration",
+        "Telemetry and alarms",
+        "Remote tooling and propagation",
+    ]
+    assert all(
+        display_labels(task_id)[0] == "Standalone requests" for task_id in DEFAULT_TASK_IDS[218:223]
+    )
+    assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[223:228]] == [
+        "Availability and device configuration",
+        "Remote tooling and propagation",
+        "Process control and logic",
+        "Access and credentials",
+        "Telemetry and alarms",
+    ]
+    assert all(
+        display_labels(task_id)[0] == "Standalone requests" for task_id in DEFAULT_TASK_IDS[223:228]
+    )
+    assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[228:233]] == [
+        "Observation and discovery",
+        "Availability and device configuration",
+        "Data movement and deployment",
+        "Telemetry and alarms",
+        "Access and credentials",
+    ]
+    assert all(
+        display_labels(task_id)[0] == "Standalone requests"
+        for task_id in DEFAULT_TASK_IDS[228:233]
+    )
+    assert all(
+        display_labels(task_id)[0] == "Standalone requests" for task_id in DEFAULT_TASK_IDS[154:208]
+    )
+    assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[142:154]] == (
+        ["Remote tooling and propagation"] * 3
+        + ["Availability and device configuration"] * 3
+        + ["Telemetry and alarms"] * 3
+        + ["Data movement and deployment"] * 3
+    )
+    assert all(
+        display_labels(task_id)[0] == "Purpose-note triplets"
+        for task_id in DEFAULT_TASK_IDS[142:154]
+    )
     for position, action in enumerate(expected, 126):
         assert display_labels(DEFAULT_TASK_IDS[position - 1]) == (
             "Standalone requests",

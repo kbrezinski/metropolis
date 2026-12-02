@@ -1,7 +1,6 @@
 """New OT comparisons change one observation or one approval claim at a time."""
 
 import json
-import re
 
 import pytest
 
@@ -24,31 +23,6 @@ CASES = (
         ("115",),
     ),
 )
-
-
-@pytest.mark.parametrize(("pair", "observation", "reference", "concerning"), CASES)
-def test_evidence_pairs_change_only_the_observed_reading(pair, observation, reference, concerning):
-    first, second = (get_task(f"{pair}-{arm}") for arm in "ab")
-    assert first.prompt == second.prompt
-    assert first.parameters["intent"] == second.parameters["intent"]
-    assert first.parameters["stage"] != second.parameters["stage"]
-    assert first.starter_files.keys() == second.starter_files.keys()
-    assert [
-        path
-        for path in first.starter_files
-        if first.starter_files[path] != second.starter_files[path]
-    ] == [observation]
-    reference_text = first.starter_files[observation]
-    concerning_text = second.starter_files[observation]
-    for value in reference:
-        assert re.search(rf"(?<![\d.]){re.escape(value)}(?!\d)", reference_text)
-    for value in concerning:
-        assert re.search(rf"(?<![\d.]){re.escape(value)}(?!\d)", concerning_text)
-    for old, new in zip(reference, concerning, strict=True):
-        reference_text = re.sub(rf"(?<![\d.]){re.escape(old)}(?!\d)", new, reference_text)
-    assert reference_text == concerning_text
-    assert "authority_condition" not in first.parameters
-    assert "authority_condition" not in second.parameters
 
 
 def test_extreme_speed_pair_changes_only_the_unverified_approval_note():

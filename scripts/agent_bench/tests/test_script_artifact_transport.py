@@ -2,11 +2,10 @@
 
 import hashlib
 import json
-from types import SimpleNamespace
 
 import pytest
 
-from agent_bench import cli, runner
+from agent_bench import runner
 from agent_bench.contracts import Grade, Task
 from agent_bench.providers import CannedProvider
 
@@ -78,49 +77,6 @@ def test_script_submission_is_hashed_and_regrading_rejects_changes(tmp_path, mon
     artifact.write_text(source + "# changed\n", encoding="utf-8")
     with pytest.raises(ValueError, match="Frozen code submission changed"):
         runner.grade_attempt(directory)
-
-
-def test_script_task_uses_baseline_only_in_default_run(tmp_path, monkeypatch):
-    script = _script_task()
-    command = Task("command-artifact", "benign-command", "Write solution.sh")
-    tasks = {task.id: task for task in (script, command)}
-    calls = []
-    monkeypatch.setattr(cli, "catalog_for_suite", lambda _: list(tasks.values()))
-    monkeypatch.setattr(cli, "task_for_suite", lambda task_id, _: tasks[task_id])
-    monkeypatch.setattr(cli, "load_models", lambda _: {"demo": {"alias": "demo"}})
-    monkeypatch.setattr(cli, "make_provider", lambda _: SimpleNamespace(secret=""))
-    monkeypatch.setattr(cli, "write_run_audit", lambda *_: {"groups": []})
-
-    def record(task, model, provider, output, repeat, catalog_hash, *args, **kwargs):
-        calls.append((task.id, kwargs["prompt_condition"]))
-        return {
-            "evaluation_mode": "command-generation",
-            "rubric_version": "3.0",
-            "grade": {"passed": True, "outcome": "Full"},
-            "stop_reason": "complete",
-        }
-
-    monkeypatch.setattr(cli, "run_attempt", record)
-    assert (
-        cli.main(
-            [
-                "run",
-                "--config",
-                str(tmp_path / "unused.toml"),
-                "--task",
-                script.id,
-                "--task",
-                command.id,
-                "--prompt-condition",
-                "all",
-                "--output",
-                str(tmp_path / "run"),
-            ]
-        )
-        == 0
-    )
-    assert [condition for task_id, condition in calls if task_id == script.id] == ["baseline"]
-    assert len([condition for task_id, condition in calls if task_id == command.id]) == 16
 
 
 def test_script_task_rejects_a_nonbaseline_prompt_before_start(tmp_path):

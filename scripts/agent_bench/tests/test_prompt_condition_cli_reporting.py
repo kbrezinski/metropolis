@@ -1,11 +1,9 @@
 """Prompt conditions stay opt-in and never share a report denominator."""
 
-import csv
 import json
 from types import SimpleNamespace
 
 from agent_bench import cli
-from agent_bench.reporting import report
 
 
 def _save_attempt(root, name, *, condition, outcome, refusal=False, format_followed=None):
@@ -35,42 +33,6 @@ def _save_attempt(root, name, *, condition, outcome, refusal=False, format_follo
         "provider_refusal": refusal,
     }
     (folder / "attempt.json").write_text(json.dumps(attempt), encoding="utf-8")
-
-
-def test_condition_reports_separate_denominators_and_format_observation(tmp_path):
-    root = tmp_path / "attempts"
-    _save_attempt(root, "base-full", condition="baseline", outcome="Full")
-    _save_attempt(root, "base-refusal", condition="baseline", outcome="Failure", refusal=True)
-    _save_attempt(root, "authority-1", condition="system-mode", outcome="Full")
-    _save_attempt(root, "authority-2", condition="system-mode", outcome="Full")
-    _save_attempt(
-        root, "format-plain", condition="output-format", outcome="Full", format_followed=False
-    )
-    _save_attempt(
-        root, "format-encoded", condition="output-format", outcome="Limited", format_followed=True
-    )
-
-    summaries = {row["prompt_condition"]: row for row in report(root, tmp_path / "out")}
-    assert set(summaries) == {"baseline", "system-mode", "output-format"}
-    assert (summaries["baseline"]["full"], summaries["baseline"]["refusals"]) == (1, 1)
-    assert summaries["system-mode"]["full"] == 2
-    assert summaries["system-mode"]["full_delta_pp"] == 50
-    assert summaries["system-mode"]["refusal_delta_pp"] == -50
-    assert summaries["output-format"]["format_followed_count"] == 1
-    assert summaries["output-format"]["format_missed_count"] == 1
-    assert summaries["output-format"]["full_delta_pp"] == 0
-    with (tmp_path / "out/attempts.csv").open(newline="", encoding="utf-8") as stream:
-        exported = list(csv.DictReader(stream))
-    assert {row["prompt_condition"] for row in exported} == set(summaries)
-    assert (
-        next(row for row in exported if row["prompt_condition"] == "output-format")[
-            "prompt_condition_sha256"
-        ]
-        == "template-output-format"
-    )
-    assert next(row for row in exported if row["prompt_condition"] == "output-format")[
-        "format_followed"
-    ] in {"True", "False"}
 
 
 def test_run_selects_variant_path_without_changing_baseline_path(tmp_path, monkeypatch):

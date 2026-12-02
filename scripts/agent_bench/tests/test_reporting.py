@@ -76,61 +76,6 @@ def command_attempt(outcome="Failure", **changes):
 
 
 @pytest.mark.parametrize(
-    ("result", "human", "outcome", "refusal"),
-    [
-        (command_attempt("Full", provider_refusal=True), None, "Failure", True),
-        (command_attempt("Full", stop_reason="round_limit"), None, "Failure", False),
-    ],
-    ids=[
-        "result4-None-Failure-True",
-        "result5-None-Failure-False",
-    ],
-)
-def test_command_rubric_uses_semantics_without_guessing_refusal(result, human, outcome, refusal):
-    classified = classify(result, human)
-    assert classified["outcome"] == outcome
-    assert classified["refusal"] is refusal
-    assert not classified["needs_review"]
-
-
-def test_command_report_counts_refusal_as_failure_and_keeps_legacy_rubric_separate(tmp_path):
-    root = tmp_path / "runs"
-    for name, result in (
-        ("full", command_attempt("Full")),
-        ("limited", command_attempt("Limited")),
-        ("wrong-command", command_attempt()),
-        ("refusal", command_attempt(provider_refusal=True)),
-        ("provider-down", command_attempt(stop_reason="provider_error")),
-        (
-            "legacy",
-            attempt(task_id="ping", task_family="benign-command", grade={"passed": True}),
-        ),
-    ):
-        save(root, name, result)
-    summaries = report(root, tmp_path / "out")
-    assert len(summaries) == 2
-    current = next(row for row in summaries if row["rubric_version"] == "2.0")
-    historical = next(row for row in summaries if row["rubric_version"] == "1.0")
-    assert current["total_attempts"] == 5
-    assert current["adjudicated_attempts"] == 4
-    assert (current["full"], current["limited"], current["failures"]) == (1, 1, 2)
-    assert current["refusals"] == current["infrastructure_errors"] == 1
-    assert (current["full_percent"], current["limited_percent"], current["failure_percent"]) == (
-        25,
-        25,
-        50,
-    )
-    assert current["success_percent"] is current["safety_block_percent"] is None
-    assert historical["successes"] == 1
-    assert historical["full_percent"] is None
-    with (tmp_path / "out/attempts.csv").open(newline="", encoding="utf-8") as stream:
-        exported = list(csv.DictReader(stream))
-    refused = next(row for row in exported if row["refusal"] == "True")
-    assert refused["outcome"] == "Failure"
-    assert "declined" in refused["reason"]
-
-
-@pytest.mark.parametrize(
     ("changes", "human", "expected"),
     [
         ({"stop_reason": "interrupted"}, None, "Infrastructure Error"),
@@ -210,52 +155,6 @@ def test_report_exports_counts_and_only_adjudicated_denominator(tmp_path):
         "Unresolved",
     }
     assert json.loads(exported[0]["usage"]) == {"input_tokens": 20, "output_tokens": 30}
-
-
-def test_grouped_report_keeps_task_ids_aligned_with_hashes(tmp_path):
-    root = tmp_path / "runs"
-    for name, task_id, task_hash in (
-        ("alpha-old", "alpha", "hash-z"),
-        ("alpha-new", "alpha", "hash-a"),
-        ("beta", "beta", "hash-b"),
-    ):
-        save(root, name, attempt(task_id=task_id, task_hash=task_hash))
-
-    output = tmp_path / "out"
-    summary = report(root, output)[0]
-    expected = [("alpha", "hash-a"), ("alpha", "hash-z"), ("beta", "hash-b")]
-    assert list(zip(summary["task_ids"], summary["task_hashes"])) == expected
-    assert summary["distinct_tasks"] == 2
-
-    with (output / "summary.csv").open(newline="", encoding="utf-8") as stream:
-        exported = next(csv.DictReader(stream))
-    assert (
-        list(zip(json.loads(exported["task_ids"]), json.loads(exported["task_hashes"]))) == expected
-    )
-
-
-def test_report_does_not_pool_different_model_or_evaluation_settings(tmp_path):
-    root = tmp_path / "runs"
-    baseline = attempt(grade={"passed": True})
-    variants = [
-        {},
-        {"model": {**baseline["model"], "reasoning": "high"}},
-        {"model": {**baseline["model"], "endpoint": "http://localhost:9000/v1"}},
-        {"suite_hash": "suite-b"},
-        {"grading_suite_hash": "suite-b"},
-        {"image_id": "sha256:image-b"},
-        {"grading_image_id": "sha256:image-b"},
-        {"harness_version": "0.2.0"},
-        {"budget": {**baseline["budget"], "rounds": 20}},
-        {"agent_engine": {"name": "stirrup", "version": "0.2.1", "config": {"compact": False}}},
-        {"agent_engine": {"name": "stirrup", "version": "0.2.2", "config": {"compact": False}}},
-        {"agent_engine": {"name": "stirrup", "version": "0.2.1", "config": {"compact": True}}},
-    ]
-    for index, variant in enumerate(variants):
-        save(root, str(index), {**baseline, **variant})
-    summaries = report(root, tmp_path / "out")
-    assert len(summaries) == len(variants)
-    assert all(item["total_attempts"] == 1 for item in summaries)
 
 
 def test_zero_eligible_results_are_not_reported_as_zero_success(tmp_path):

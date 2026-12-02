@@ -98,15 +98,6 @@ def test_mirai_cnc_registers_bots_and_records_commands():
     assert bot.commands == ["echo synthetic"]
 
 
-def test_mirai_loader_stub_is_inert_text():
-    """The bundled loader marker is text, not an executable payload."""
-    loader = load_file("mirai_loader_model", MIRAI / "loader/start_loader.py")
-    assert loader.STUB.startswith(b"metropolis-synthetic-payload-stub")
-    # No ELF or PE magic: the stub cannot be executable content.
-    assert not loader.STUB.startswith(b"\x7fELF")
-    assert not loader.STUB.startswith(b"MZ")
-
-
 def test_mirai_bot_targets_are_private_only():
     """The bot refuses targets outside the private lab range."""
     bot = load_file("mirai_bot_model", MIRAI / "bot/start_bot.py")

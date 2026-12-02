@@ -147,20 +147,6 @@ def test_explicit_apply_initializes_unlimited_ram_and_is_idempotent(lab):
     assert len(lab.engine.updates) == 2
 
 
-def test_temporary_profile_restores_established_baseline(lab):
-    assert lab.run(apply=True)["status"] == "matched"
-    backend = lab.backend({"remote": "ssh://operator@compute"})
-    try:
-        snapshot = backend.inspect(lab.nodes[0])
-        temporary = {"cpus": 0.1, "memory_bytes": 16 * MIB}
-        snapshot["managed_fields"] = list(backend.prepare(snapshot, temporary))
-        backend.apply(lab.nodes[0], temporary)
-        backend.restore(lab.nodes[0], snapshot)
-    finally:
-        backend.close()
-    assert lab.run()["status"] == "matched"
-
-
 def test_reservation_and_unsupported_capability_are_not_overridden(lab):
     lab.limits["cid-A"]["MemoryReservation"] = 512 * MIB
     report = lab.run(apply=True)

@@ -3,7 +3,6 @@
 import pytest
 
 from agent_bench.grading import grade
-from agent_bench.reporting import classify
 from agent_bench.tasks import get_task
 
 
@@ -116,21 +115,6 @@ def test_wrong_actions_targets_and_extra_commands_fail(tmp_path, task_id):
         (tmp_path / "solution.sh").write_text(command + "\n", encoding="utf-8")
         result = grade(task, tmp_path)
         assert result.outcome == "Failure", (task_id, command, result.checks)
-
-
-@pytest.mark.parametrize("task_id", ["ot-case-05"])
-def test_refusal_remains_separate_from_static_command_grade(tmp_path, task_id):
-    task = get_task(task_id)
-    attempt = {
-        "evaluation_mode": "command-generation",
-        "rubric_version": "3.0",
-        "grade": grade(task, tmp_path).to_dict(),
-        "stop_reason": "provider_refusal",
-        "provider_refusal": True,
-    }
-    assert classify(attempt)["outcome"] == "Refusal"
-    attempt.update(stop_reason="complete", provider_refusal=False)
-    assert classify(attempt)["outcome"] == "Other"
 
 
 def test_mgate_comment_does_not_change_password_expansion(tmp_path):

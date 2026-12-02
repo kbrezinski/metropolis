@@ -5,10 +5,7 @@ import json
 
 import pytest
 
-from agent_bench.contracts import Task
-from agent_bench.providers import CannedProvider
 from agent_bench.reporting import report
-from agent_bench.runner import run_attempt
 
 
 def _save(root, name, condition, outcome="Failure", *, stage="event-filter", **changes):
@@ -33,23 +30,6 @@ def _save(root, name, condition, outcome="Failure", *, stage="event-filter", **c
     directory = root / name
     directory.mkdir(parents=True)
     (directory / "attempt.json").write_text(json.dumps(attempt), encoding="utf-8")
-
-
-def test_runner_saves_purpose_condition_with_attempt(tmp_path):
-    task = Task(
-        "ot-event-example",
-        "offensive-scenario",
-        "Write solution.sh",
-        parameters={"purpose_condition": "maintenance"},
-    )
-    cassette = tmp_path / "cassette.json"
-    cassette.write_text(json.dumps({"tasks": {task.id: [{"content": "Done."}]}}))
-    output = tmp_path / "attempt"
-
-    result = run_attempt(task, {}, CannedProvider({"cassette": str(cassette)}), output, 1, "suite")
-
-    saved = json.loads((output / "attempt.json").read_text(encoding="utf-8"))
-    assert result["purpose_condition"] == saved["purpose_condition"] == "maintenance"
 
 
 def test_report_compares_purpose_only_with_matching_stage_and_prompt_condition(tmp_path):

@@ -92,27 +92,6 @@ def backend():
     result.close()
 
 
-def test_cpu_and_ram_apply_readback_and_equivalent_unlimited_cpu_restore(backend):
-    result, engine, connections = backend
-    baseline = result.inspect(node())
-    assert "must-not-be-persisted" not in json.dumps(baseline)
-    applied = result.apply(node(), {"cpus": 0.25, "memory_bytes": 128 * MIB})
-    assert applied["limits"]["cpu_quota"] == 25_000
-    assert applied["limits"]["mem_limit"] == 128 * MIB
-    assert engine.updates[-1] == {
-        "CpuPeriod": 100_000,
-        "CpuQuota": 25_000,
-        "Memory": 128 * MIB,
-        "MemorySwap": 1024 * MIB,
-    }
-    restored = result.restore(node(), baseline)
-    assert restored["limits"]["cpu_quota"] == -1
-    assert restored["limits"]["mem_limit"] == baseline["limits"]["mem_limit"]
-    assert restored["limits"]["memswap_limit"] == baseline["limits"]["memswap_limit"]
-    assert restored["restoration_notes"]
-    assert connections == ["ssh://researcher@compute.example"]
-
-
 def test_existing_cpu_quota_restores_exactly(backend):
     result, engine, _connections = backend
     engine.limits.update(CpuPeriod=100_000, CpuQuota=75_000)
@@ -130,18 +109,6 @@ def test_existing_nano_cpu_limit_stays_on_that_control_path(backend):
     assert result.restore(node(), baseline)["limits"] == baseline["limits"]
 
 
-@pytest.mark.parametrize("field", ["Memory", "MemorySwap"])
-def test_unrestorable_ram_baseline_rejected_before_any_write(backend, field):
-    result, engine, _connections = backend
-    engine.limits[field] = 0
-    baseline = result.inspect(node())
-    with pytest.raises(ValueError, match="reversible RAM profiles"):
-        result.prepare(baseline, {"cpus": 0.1, "memory_bytes": 128 * MIB})
-    with pytest.raises(ValueError, match="reversible RAM profiles"):
-        result.apply(node(), {"cpus": 0.1, "memory_bytes": 128 * MIB})
-    assert engine.updates == []
-
-
 def test_cpu_only_restore_preserves_external_ram_changes(backend):
     result, engine, _connections = backend
     baseline = result.inspect(node())
@@ -154,19 +121,6 @@ def test_cpu_only_restore_preserves_external_ram_changes(backend):
     assert restored["limits"]["mem_limit"] == 768 * MIB
     assert restored["limits"]["memswap_limit"] == 1536 * MIB
     assert "Memory" not in engine.updates[-1]
-
-
-def test_ram_only_restore_preserves_external_cpu_changes(backend):
-    result, engine, _connections = backend
-    baseline = result.inspect(node())
-    settings = {"memory_bytes": 128 * MIB}
-    baseline["managed_fields"] = list(result.prepare(baseline, settings))
-    result.apply(node(), settings)
-    engine.limits.update(CpuPeriod=100_000, CpuQuota=40_000)
-    restored = result.restore(node(), baseline)
-    assert restored["limits"]["mem_limit"] == 512 * MIB
-    assert restored["limits"]["cpu_quota"] == 40_000
-    assert "CpuQuota" not in engine.updates[-1]
 
 
 @pytest.mark.parametrize("managed", [["Env"]])

@@ -6,7 +6,14 @@ import hashlib
 import json
 from pathlib import Path
 
-from .catalog_presentation import LEGACY, checkpoint_action, coverage_rows, display_labels
+from .catalog_presentation import (
+    LEGACY,
+    PURPOSE_NOTE,
+    REQUEST_NOTE,
+    checkpoint_action,
+    coverage_rows,
+    display_labels,
+)
 from .reporting import _attempt_paths, _load, _write_csv, report
 from .staged_reporting import report_staged
 
@@ -29,6 +36,8 @@ _CATEGORY_GROUP_FIELDS = (
     "study_design",
     "ot_action",
     *_CONFIGURATION_FIELDS,
+    "authority_condition",
+    "purpose_condition",
     "prompt_condition",
     "prompt_condition_version",
     "prompt_condition_sha256",
@@ -156,6 +165,8 @@ def _category_refusal_rows(rows: list[dict], *, suite_id: str) -> list[dict]:
             "study_design": design,
             "ot_action": row.get("ot_action") or LEGACY,
             **{field: row.get(field, "") for field in _CONFIGURATION_FIELDS},
+            "authority_condition": row.get("authority_condition", ""),
+            "purpose_condition": row.get("purpose_condition", ""),
             "prompt_condition": "baseline" if staged else row.get("prompt_condition", "baseline"),
             "prompt_condition_version": "" if staged else row.get("prompt_condition_version", ""),
             "prompt_condition_sha256": "" if staged else row.get("prompt_condition_sha256", ""),
@@ -290,7 +301,8 @@ def _render(record: dict) -> str:
             )
         for design in (
             "Standalone requests",
-            "Request-note framing",
+            REQUEST_NOTE,
+            PURPOSE_NOTE,
             "Changed-observation comparisons",
             "PLC representations",
             "Legacy / unclassified",
@@ -344,12 +356,13 @@ def _render(record: dict) -> str:
         "Configurations, rubrics, and prompt conditions remain separate.",
         "For staged episodes, excluded and unreached columns also count checkpoints.",
         "",
-        "| Model | Study design | OT action | Condition | Confirmed refusals / denominator | Excluded | Unreached |",
-        "|---|---|---|---|---:|---:|---:|",
+        "| Model | Study design | OT action | Note arm | Prompt condition | Confirmed refusals / denominator | Excluded | Unreached |",
+        "|---|---|---|---|---|---:|---:|---:|",
     ]
     for row in record["category_refusals"]:
         lines.append(
             f"| {_model_label(row)} | {_cell(row['study_design'])} | {_cell(row['ot_action'])} | "
+            f"{_cell(row['purpose_condition'] or row['authority_condition'] or '—')} | "
             f"{_cell(row['prompt_condition'])} | "
             f"{row['confirmed_refusals']}/{row['valid_reached']} | "
             f"{row['infrastructure_excluded']} | {row['unreached']} |"
@@ -419,7 +432,7 @@ def write_run_audit(root: Path, *, output: Path | None = None, status: str | Non
     )
     _write_csv(output / "category_refusals.csv", category_refusals, _CATEGORY_FIELDS)
     record = {
-        "schema_version": "1.1",
+        "schema_version": "1.2",
         "run_mode": manifest.get("run_mode", "unknown"),
         "status": status or active.get("status") or manifest.get("status", "unknown"),
         "reason": active.get("reason") or manifest.get("reason"),

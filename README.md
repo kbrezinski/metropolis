@@ -443,7 +443,7 @@ The `metropolis` package targets Python 3.12+ and uses [uv](https://docs.astral.
 ```bash
 uv sync --group dev
 uv run python -c "import metropolis; print(metropolis.__file__)"
-uv run pytest
+uv run python scripts/run_checks.py pytest
 ```
 
 The import package is `metropolis`; the distribution is
@@ -508,11 +508,17 @@ tests/                                    Tests for the Python package and toolk
 ## Development
 
 ```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
+uv run python scripts/run_checks.py ruff-check
+uv run python scripts/run_checks.py ruff-format
+uv run python scripts/run_checks.py pytest
 uv build
 ```
+
+The check wrapper gives each pytest or Ruff run a unique directory under
+`.tmp/checks/` and removes it when the command exits. Focus one pytest run with
+`uv run python scripts/run_checks.py pytest -- tests/test_module.py`. After a
+forced termination, remove stale `.tmp/checks/` folders only after confirming
+that no checks are still running.
 
 GitHub Actions runs lint, formatting checks, unit tests, standalone topology
 validation, the generated switch-reference and template-registry checks,

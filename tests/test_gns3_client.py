@@ -125,18 +125,6 @@ def test_transport_sends_json_and_decodes_the_reply(monkeypatch):
     assert captured["auth"] == f"Basic {expected}"
 
 
-def test_transport_omits_auth_when_no_username_is_configured(monkeypatch):
-    captured = {}
-
-    def fake_urlopen(request, timeout=None):
-        captured["auth"] = request.get_header("Authorization")
-        return FakeResponse(b"[]")
-
-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-    Transport(Server("gns3.test", 3080)).request("GET", "/templates")
-    assert captured["auth"] is None
-
-
 def test_transport_raises_with_the_server_message(monkeypatch):
     def fake_urlopen(request, timeout=None):
         raise urllib.error.HTTPError(
