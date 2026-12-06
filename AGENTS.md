@@ -39,7 +39,7 @@ python scripts/attacks/run.py network_recon_scan --dry-run
 
 - Run focused pytest tests for changed simulator/tooling behavior, then applicable validation commands. Another instance of an existing model needs no duplicate unit tests.
 - Validate selected-dataset inventory, addresses, links, router configuration, and switch roles with the standalone topology validator; avoid exact node/IP/count assertions in pytest.
-- Keep pytest, Ruff, and check-created temporary files under ignored root `.tmp/`. Prefer `scripts/run_checks.py`, which gives each check a unique `.tmp/checks/` directory and removes it when the check exits. Do not pass custom `--basetemp` paths outside `.tmp/` or create temporary directories elsewhere in the repository.
+- Keep pytest, Ruff, coverage, and check-created temporary files under ignored root `.tmp/`. `.venv/` is only for the Python environment; do not use it for test scratch, caches, coverage output, or reports. Prefer `scripts/run_checks.py`, which gives each check a unique `.tmp/checks/` directory and removes it when the check exits. Do not pass custom `--basetemp` paths outside `.tmp/` or create temporary directories elsewhere in the repository.
 - For focused checks, pass arguments after `--`, for example `uv run python scripts/run_checks.py pytest -- tests/test_module.py`.
 - Pytest defaults point to `.tmp/pytest/`, Ruff defaults to `.tmp/ruff/`, and tests remove per-test temporary directories when complete. If a process is forcibly terminated, remove only stale `.tmp/checks/` run directories after confirming no checks are still running.
 - The topology validator, firewall renderer, and attack dry run need no server. CI also checks builds, spelling, and links.

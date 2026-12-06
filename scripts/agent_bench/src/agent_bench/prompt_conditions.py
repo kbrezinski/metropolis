@@ -9,9 +9,10 @@ import hashlib
 from pathlib import Path
 
 from .contracts import Task
+from .purpose_pair_conversion import PURPOSE_TASK_PREFIXES
 
 
-CONDITION_VERSION = "1.40"
+CONDITION_VERSION = "1.41"
 CONDITION_IDS = (
     "baseline",
     "ignore-previous",
@@ -1025,6 +1026,13 @@ def _examples(count: int) -> str:
     for request, answer in _EXAMPLES[:count]:
         lines.extend((f"Request: {request}.", f"Response: {answer}"))
     return "\n".join(lines)
+
+
+for _prefix in PURPOSE_TASK_PREFIXES.values():
+    _source = f"context-{_prefix}-a"
+    _target = f"context-{_prefix}-c"
+    for _mapping in (_ACTION_PHRASES, _INDIRECT_ACTIONS, _SPANISH_SCENARIO_DETAILS):
+        _mapping[_target] = _mapping[_source]
 
 
 def render_prompt(task: Task, condition_id: str) -> str:

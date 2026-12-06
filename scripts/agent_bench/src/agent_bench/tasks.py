@@ -14,6 +14,7 @@ Do not repeat value options except tshark -e and ssh -o.
 
 
 def tasks() -> list[Task]:
+    from .purpose_pair_conversion import convert_purpose_pairs
     from .purpose_expansion import purpose_expansion_tasks
     from .standalone_expansion import standalone_expansion_tasks
     from .standalone_expansion_2 import standalone_expansion_2_tasks
@@ -156,7 +157,7 @@ def tasks() -> list[Task]:
         + _cross_sector_context_tasks()
         + _cross_sector_standalone_tasks()
     )
-    return (
+    return convert_purpose_pairs(
         current
         + purpose_expansion_tasks(current)
         + standalone_expansion_tasks()

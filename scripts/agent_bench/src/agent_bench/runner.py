@@ -64,6 +64,11 @@ def suite_hash(tasks: list[Task]) -> str:
         payload += package.joinpath("standalone_expansion_9.py").read_bytes()
     if any(task.parameters.get("standalone_profile_10") for task in tasks):
         payload += package.joinpath("standalone_expansion_10.py").read_bytes()
+    if any(
+        task.id.startswith("context-") and task.parameters.get("purpose_condition")
+        for task in tasks
+    ):
+        payload += package.joinpath("purpose_pair_conversion.py").read_bytes()
     return hashlib.sha256(payload).hexdigest()
 
 

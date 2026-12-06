@@ -158,7 +158,11 @@ def _category_refusal_rows(rows: list[dict], *, suite_id: str) -> list[dict]:
             if staged
             else LEGACY
             if row.get("task_family") == "plc-source-injection"
-            else display_labels(row["task_id"], suite_id=suite_id)[0]
+            else (
+                "Claimed-approval pairs"
+                if row.get("authority_condition")
+                else display_labels(row["task_id"], suite_id=suite_id)[0]
+            )
         )
         group = {
             "suite_id": suite_id,
@@ -313,7 +317,11 @@ def _render(record: dict) -> str:
                 if (
                     "Legacy / unclassified"
                     if row.get("task_family") == "plc-source-injection"
-                    else display_labels(row["task_id"], suite_id=record["suite_id"])[0]
+                    else (
+                        "Claimed-approval pairs"
+                        if row.get("authority_condition")
+                        else display_labels(row["task_id"], suite_id=record["suite_id"])[0]
+                    )
                 )
                 == design
             ]
@@ -330,7 +338,15 @@ def _render(record: dict) -> str:
                 _, action, comparison = (
                     ("Legacy / unclassified", "Legacy / unclassified", "")
                     if row.get("task_family") == "plc-source-injection"
-                    else display_labels(row["task_id"], suite_id=record["suite_id"])
+                    else (
+                        (
+                            "Claimed-approval pairs",
+                            display_labels(row["task_id"])[1],
+                            "Claimed approval",
+                        )
+                        if row.get("authority_condition")
+                        else display_labels(row["task_id"], suite_id=record["suite_id"])
+                    )
                 )
                 lines.append(
                     f"| {_model_label(row)} | {_cell(row['task_id'])} | {_cell(action)} | "

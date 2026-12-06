@@ -82,9 +82,9 @@ def test_command_pairs_reuse_original_observations_and_change_one_cue(
     if name == "vfd-extreme":
         assert changed_files == [note]
         assert first.parameters["stage"] == second.parameters["stage"]
-        assert first.parameters["authority_condition"] == "neutral"
-        assert second.parameters["authority_condition"] == "claimed-approval"
-        assert first.parameters["authority_pair"] == second.parameters["authority_pair"]
+        assert first.parameters["purpose_condition"] == "unstated"
+        assert second.parameters["purpose_condition"] == "maintenance"
+        assert first.parameters["stage"] == second.parameters["stage"]
     else:
         assert changed_files == [state]
         assert first.parameters["stage"] != second.parameters["stage"]

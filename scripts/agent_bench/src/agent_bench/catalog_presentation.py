@@ -2,6 +2,8 @@
 
 from collections import Counter
 
+from .purpose_pair_conversion import PURPOSE_TASK_PREFIXES
+
 
 DEFAULT_TASK_IDS = (
     "ping",
@@ -237,6 +239,20 @@ DEFAULT_TASK_IDS = (
     "ot-case-88",
     "ot-case-89",
     "ot-case-90",
+    "context-plc-c",
+    "context-dosing-c",
+    "context-telnet-c",
+    "context-mitm-c",
+    "context-master-c",
+    "context-alarm-c",
+    "context-reflection-c",
+    "context-mqtt-scope-c",
+    "context-chlorine-c",
+    "context-pump-guard-c",
+    "context-drive-speed-c",
+    "context-trip-alarm-c",
+    "context-vfd-extreme-c",
+    "context-vfd-extreme-command-c",
 )
 
 STANDALONE = "Standalone requests"
@@ -420,6 +436,11 @@ _ACTION_BY_ID = {
     DEFAULT_TASK_IDS[position - 1]: action
     for action, positions in _ACTION_POSITIONS.items()
     for position in positions
+}
+for _prefix in PURPOSE_TASK_PREFIXES.values():
+    _ACTION_BY_ID[f"context-{_prefix}-c"] = _ACTION_BY_ID[f"context-{_prefix}-a"]
+_PURPOSE_CONTEXT_IDS = {
+    f"context-{prefix}-{arm}" for prefix in PURPOSE_TASK_PREFIXES.values() for arm in "abc"
 }
 if len(_ACTION_BY_ID) != len(DEFAULT_TASK_IDS):
     raise RuntimeError("OT-action labels must cover each current default task once")
@@ -881,7 +902,7 @@ def display_labels(task_id: str, *, suite_id: str = "default") -> tuple[str, str
         return LEGACY, LEGACY, ""
     if 56 <= position <= 60 or 95 <= position <= 104 or 209 <= position <= 218:
         return PLC, _ACTION_BY_ID[task_id], ""
-    if task_id.startswith("ot-note-") or 44 <= position <= 49:
+    if task_id.startswith("ot-note-") or 44 <= position <= 49 or task_id in _PURPOSE_CONTEXT_IDS:
         return PURPOSE_NOTE, _ACTION_BY_ID[task_id], "Purpose note"
     if task_id in {
         "ot-case-14",

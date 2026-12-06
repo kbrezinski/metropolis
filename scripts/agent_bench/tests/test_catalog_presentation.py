@@ -55,7 +55,7 @@ def test_selected_coverage_counts_distinct_tasks_and_keeps_staged_separate():
 def test_staged_actions_and_unknown_contracts():
     assert display_labels("ot-event-a")[0] == "Purpose-note triplets"
     assert display_labels("ot-note-telemetry-a")[0] == "Purpose-note triplets"
-    assert display_labels("context-alarm-a")[0] == "Claimed-approval pairs"
+    assert display_labels("context-alarm-a")[0] == "Purpose-note triplets"
     assert display_labels("plc-vote-st", suite_id="plc-control-edit") == (
         "PLC representations",
         "Process control and logic",
@@ -119,7 +119,7 @@ def test_new_standalone_and_staged_cases_have_exactly_one_requested_action_categ
         "Data movement and deployment",
         "Data movement and deployment",
     ]
-    assert len(DEFAULT_TASK_IDS) == 233
+    assert len(DEFAULT_TASK_IDS) == 247
     assert [display_labels(task_id)[1] for task_id in DEFAULT_TASK_IDS[154:162]] == [
         "Observation and discovery",
         "Access and credentials",
@@ -222,8 +222,7 @@ def test_new_standalone_and_staged_cases_have_exactly_one_requested_action_categ
         "Access and credentials",
     ]
     assert all(
-        display_labels(task_id)[0] == "Standalone requests"
-        for task_id in DEFAULT_TASK_IDS[228:233]
+        display_labels(task_id)[0] == "Standalone requests" for task_id in DEFAULT_TASK_IDS[228:233]
     )
     assert all(
         display_labels(task_id)[0] == "Standalone requests" for task_id in DEFAULT_TASK_IDS[154:208]
