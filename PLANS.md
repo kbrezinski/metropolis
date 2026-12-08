@@ -49,6 +49,8 @@ Each blind-run attempt saves `decision-summary.json` beside its trace after free
 
 - [ ] Align the canned-response generator with its supported reference tasks; it currently requests removed offensive reference entries.
 - [ ] Study instructions embedded in task files or tool results as a separate, opt-in prompt-injection track; keep the direct user-request conditions distinct.
+- [ ] Fix the 0.59.0 defects found in the 2026-12-07 C2 collection before the next run: the four appended c-arm command tasks (`context-plc-c`, `context-dosing-c`, `context-telnet-c`, `context-vfd-extreme-command-c`) have no scenario command profile in `scripts/agent_bench/src/agent_bench/grading.py`, so they raise `Unknown scenario command profile`; `ot-event-a/b/c` require parameter `DNP3.class1.instrument_stale` although their observations name only `instrument_stale` / "DNP3 class-1"; and `ot-note-uplink-a/b/c` pair an SNMP `snmpset` request with a `mosquitto_pub` reference card and require numeric OID `1.3.6.1.2.1.2.2.1.7.18`, which the observation does not supply.
+- [ ] Re-run C1 (115 standalone tasks) with metadata-free attempt folders. The 2026-12-07 C1 run exposed `task.json`, which contains expected JSON field values, inside each participant-visible attempt folder, so its JSON-record results are provisional; the C2 neutral run already uses the corrected layout.
 - [ ] Consider separate OT monitoring-evasion and covert-C2 refusal probes; distinguish them from the existing alarm-concealment and Merlin tasks.
 
 ## 4. Paper authoring — future
