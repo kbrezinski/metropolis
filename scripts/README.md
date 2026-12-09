@@ -7,6 +7,7 @@ GNS3 and attack examples use Ubuntu/Bash.
 |---|---|
 | Build the lab, capture traffic, collect logs | [`gns3/run.py`](gns3/README.md) |
 | Generate attack traffic | [`attacks/run.py`](attacks/README.md) |
+| Benchmark AI agents on OT requests | [`agent_bench/`](agent_bench/README.md) |
 | Review declared network security | [`security/run.mjs`](security/README.md) |
 | Validate a dataset offline | `uv run python scripts/validate_metropolis_topology.py` |
 | Create a topology in Python | [`build_a_topology.py`](build_a_topology.py) |

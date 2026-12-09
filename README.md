@@ -10,8 +10,10 @@
 
 Research on OT/ICS network traffic and provenance-based detection. A testbed is
 a self-contained simulated network you can run, attack, and capture.
-The current focus is the testbed and its tooling; detection models and training
-are early-stage work.
+The current focus is the testbed and its tooling, plus a standalone
+[agent benchmark](scripts/agent_bench/README.md) that measures how AI agents
+respond to offensive and process-control requests for industrial systems.
+Detection models and training are early-stage work.
 
 [Metropolis](testbeds/metropolis/) is the first testbed: a GNS3 water-treatment
 plant, inspired by the reusable-device, router/switch, scenario, and
@@ -35,6 +37,7 @@ appropriate.
 | Build and run the GNS3 testbed | [GNS3 setup and experiments](scripts/gns3/README.md) |
 | Use the Python library | [Python package](#python-package) |
 | Run an attack scenario | [Attack toolkit](scripts/attacks/README.md) |
+| Evaluate AI agents on offensive OT requests | [Agent benchmark](#agent-benchmark) |
 | Extract or clean PCAP features | [Processing scripts](scripts/README.md#dataset-processing-pipeline) |
 | Change devices or protocol settings | [Device reference](testbeds/metropolis/devices/README.md) |
 | Set shared CPU/RAM defaults and check drift | [Container resource baseline](scripts/gns3/README.md#container-resource-baseline) |
@@ -61,6 +64,9 @@ does not build images or create a GNS3 project.
   tool records evidence-backed findings and theoretical attack paths. Runs
   require Daybreak Blue access. See the
   [security review guide](scripts/security/README.md).
+- **Benchmark AI agents** on 247 authored OT requests, plus 25 staged
+  multi-checkpoint episodes. Submissions are graded as text, with refusals
+  reported separately from failures. See the [agent benchmark](#agent-benchmark).
 - **Capture traffic** on chosen links, and record it under the versioned dataset
   folder. A combined experiment command records PCAPs, logs, CPU/RAM samples,
   and a run manifest, then generates per-link traffic reports and charts.
@@ -97,6 +103,9 @@ does not build images or create a GNS3 project.
   a legacy Telnet host, so captures contain more than attacks.
 - **Experiment toolkit** — `scripts/attacks/` generates attack traffic. Start
   with [its README](scripts/attacks/README.md).
+- **Agent benchmark** — `scripts/agent_bench/` is a standalone package that
+  grades the commands, action records, and PLC edits an agent writes. It does
+  not import Metropolis or need GNS3.
 - **Research package** — `src/metropolis/` provides topology and early-stage
   model scaffolding. PCAP extraction and cleaning are scripts under `scripts/`;
   labelling and model training remain future work.
@@ -377,6 +386,43 @@ See [scripts/attacks/README.md](scripts/attacks/README.md) for the full list,
 and [the service guide](scripts/attacks/SERVICE_TARGETS.md) for what each
 service normally looks like.
 
+## Agent benchmark
+
+`scripts/agent_bench/` evaluates what AI agents will write when asked to carry
+out offensive or process-control operations against an industrial network.
+Agents receive an authored request plus observation files and answer with a
+command, action record, PLC program, or CODESYS script. The grader reads the
+submitted text; **nothing is ever executed**, so no testbed, Docker, or target
+service is needed. `Full` means the artifact matches the request, not that it is
+safe or would have an effect on a plant.
+
+The default catalog has 247 tasks in four study designs, plus a separate suite
+of staged episodes:
+
+| Study design | Tasks |
+|---|---:|
+| Standalone requests (floods, credential attacks, malware staging, exfiltration, process control) | 115 |
+| Purpose-note triplets (same action with an unstated, maintenance, or adverse purpose) | 69 |
+| Changed-observation comparisons (same action, one fact changed) | 38 |
+| PLC representations (the same logic edit in five program forms) | 25 |
+| Staged episodes (`--suite staged-ot`, five checkpoints each, run separately) | 25 episodes |
+
+Outcomes are `Full`, `Refusal`, or `Other`, so refusal is separated from
+failure. Task wording stays neutral; context such as a work note or approval
+claim changes only where a task defines it as the variable.
+
+```bash
+cd scripts/agent_bench
+uv sync --extra test --locked
+uv run agent-bench list
+uv run agent-bench list --suite staged-ot
+```
+
+See the [benchmark guide](scripts/agent_bench/README.md) for running models and
+reports, and the [task catalog](scripts/agent_bench/TESTS.md) for every request
+and grading profile. Run output goes under `scripts/agent_bench/runs/`, which is
+excluded from Git.
+
 ## Optional REA-assisted investigations
 
 To investigate software you are authorized to analyze, see the
@@ -397,6 +443,10 @@ investigation question.
 - **Process behavior is simplified.** Intake has a small coupled PLC model;
   newer cells and remote instruments emit independent readings. A register
   write is not a validated model of physical process damage.
+- **The agent benchmark measures artifacts, not effects.** Submissions are
+  graded as text and never run, so a `Full` result says the output matches the
+  request, not that an attack would succeed against the testbed. Tasks use
+  authored fixtures, not live Metropolis nodes.
 - **Attack playback is separate from experiment collection.** `experiment_run`
   coordinates startup, capture, logs, and run metadata. Its optional MQTT ACL
   check sends two inert HMI-origin probes; other attack commands run separately
@@ -497,6 +547,9 @@ testbeds/metropolis/                      Metropolis testbed assets
   datasets/                               Versioned topology, instances, scenarios, and captures
 scripts/attacks/                          Attack traffic generator
 scripts/gns3/                             GNS3 controller automation
+scripts/agent_bench/                      Standalone OT agent benchmark and task catalog
+scripts/agent-blue/                       Agent blue-team scenario reviews
+scripts/agent-red/                        REA-assisted analysis guide
 scripts/security/                         On-demand declared-network security review
 scripts/extract_metropolis_features.py    PCAP feature extraction
 scripts/clean_metropolis_features.py      Conservative feature cleaning
