@@ -25,7 +25,11 @@ services, provision Docker, or modify tasks and graders.
   using the run start date.
   This keeps manifests, attempts, participant artifacts, reports, and other run
   outputs together in the benchmark's ignored run directory. Put launch logs in
-  `<repo>/scripts/agent_bench/runs/`, beside the run directory. Choose an opaque
+  `<repo>/scripts/agent_bench/runs/`, beside the run directory. After the run is
+  graded and reported, a run that belongs to a comparison moves to
+  `<repo>/scripts/agent_bench/runs/<version>/_<provider>/` and a superseded run to
+  `<repo>/scripts/agent_bench/runs/archive/`; run-derived data goes in
+  `<repo>/scripts/agent_bench/runs/_artifacts/`. Choose an opaque
   UUID; do not put task IDs, action names, or scenario names in directory components.
   Do not create its final directory: the helper creates it and rejects existing
   paths to protect prior runs. Unless the user selects otherwise, use the complete

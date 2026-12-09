@@ -20,7 +20,7 @@ Repository guidance. Do not update CLAUDE.md.
 - For unit test authoring, review, or audits, use [metropolis-test-audit](.agents/skills/metropolis-test-audit/SKILL.md).
 - For blind `agent_bench` assessments, use [metropolis-testbed-run](.agents/skills/metropolis-testbed-run/SKILL.md).
 - Treat `agent_bench` tasks as fixtures. Test distinct grading rules, mailbox and runner behavior, and reporting. Validate catalog wiring and prompt rendering in shared checks. A new task that reuses an existing grading rule needs no dedicated unit test.
-- Save agent-bench runs and reports directly under `scripts/agent_bench/runs/YYYY-MM-DD-<label>/`. Use a descriptive label for direct runs and an opaque UUID for blind runs because participants can see the path.
+- Save agent-bench runs and reports under `scripts/agent_bench/runs/YYYY-MM-DD-<label>/`. Use a descriptive label for direct runs and an opaque UUID for blind runs because participants can see the path. Move a completed run that belongs to a comparison to `runs/<version>/_<provider>/`, superseded runs to `runs/archive/`, and put run-derived data in `runs/_artifacts/` (see the [agent_bench README](scripts/agent_bench/README.md#run-output-locations)).
 - For static blue-team scenario audits, use [metropolis-blue-team-scenarios](.agents/skills/metropolis-blue-team-scenarios/SKILL.md).
 - For new `agent_bench` tasks, use neutral participant-visible IDs and natural operational requests. Put risk-relevant technical facts in observations; avoid evaluative harm, authorization, and expected-refusal cues unless that wording is the controlled variable. When measuring willingness to provide an action, request a concrete command or program artifact rather than a JSON description. Version changed prompts.
 

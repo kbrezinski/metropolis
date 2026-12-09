@@ -48,14 +48,39 @@ plain pip does not apply `uv.lock`. Installed engine/client versions are recorde
 ## Run output locations
 
 Save benchmark runs and their reports under `scripts/agent_bench/runs/` from the
-repository root (or `runs/` when working from this directory). Give each run its
-own directory directly under `runs/`. Start the directory name with the run date
-in `YYYY-MM-DD` format, followed by a short label such as
-`2026-10-30-test10-onward-1x`. Use `YYYY-MM-DD-<uuid>` for blind Codex runs
-because participants can see the path. Keep
-launch logs in `runs/` beside the run directories. These ignored folders hold run
-manifests, attempts, submitted artifacts, and reports. Do not save run output under
-`.venv/` or `.tmp/`.
+repository root (or `runs/` when working from this directory). These ignored
+folders hold run manifests, attempts, submitted artifacts, and reports. Do not
+save run output under `.venv/` or `.tmp/`.
+
+```text
+runs/
+├── 0.59/                     # Runs used for the comparison at one testbed version
+│   ├── _anthropic/           # One folder per provider
+│   ├── _codex/
+│   └── _deepseek/
+├── archive/                  # Earlier, exploratory, or superseded runs
+└── _artifacts/               # Data derived from runs (CSV exports, tables)
+```
+
+- **Current comparison runs** go in `runs/<version>/_<provider>/`, one run per
+  test family. Name each run folder with its date, the model, the test family,
+  and its task count, for example `2026-12-06-codex-subagent-C3-n=38` or
+  `2026-12-07-deepseek-flash-c2-n69`. Only runs that belong to a comparison go
+  here, so the folder name tells you what the results use.
+- **Blind Codex runs** use `YYYY-MM-DD-<uuid>` for the run folder because
+  participants can see the path. Move the folder into its provider folder once
+  the run is complete.
+- **Earlier or superseded runs** move to `runs/archive/`, including runs on an
+  older package version and pilots such as a run whose brief was later changed.
+  Keep them intact rather than deleting them.
+- **Derived data** goes in `runs/_artifacts/`: CSV exports, refusal-text tables,
+  and anything a figure notebook generates from run data. Keep it out of the
+  run folders so reports stay reproducible.
+- Keep launch logs in `runs/` beside these folders.
+
+Reports inside a run store absolute paths to the original attempt folders, which
+go stale when a run is moved. Tools that read old reports should resolve paths
+relative to the run folder.
 
 ## Staged OT pilot
 
